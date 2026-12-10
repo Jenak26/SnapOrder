@@ -282,10 +282,15 @@ ${
             }
 
             if (functionCalls && functionCalls.length > 0) {
-              currentHistory.push({
-                role: "model",
-                parts: functionCalls.map((fc) => ({ functionCall: fc })),
-              });
+              // Replay the model's turn exactly as returned. Gemini 2.5 attaches a
+              // thoughtSignature to functionCall parts, and rebuilding the parts from
+              // response.functionCalls drops it, which the API now rejects.
+              const modelContent = response.candidates?.[0]?.content;
+              currentHistory.push(
+                modelContent?.parts?.length
+                  ? { role: "model", parts: modelContent.parts }
+                  : { role: "model", parts: functionCalls.map((fc) => ({ functionCall: fc })) }
+              );
 
               const functionResponsesParts = [];
 
