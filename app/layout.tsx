@@ -5,7 +5,7 @@ import ScrollReveal from "./_components/ScrollReveal";
 import StoreHydration from "./_components/StoreHydration";
 
 // Fraunces is the voice. Loading SOFT and WONK lets headlines be genuinely
-// idiosyncratic — a "wonky" serif with soft terminals — rather than reading
+// idiosyncratic: a "wonky" serif with soft terminals, rather than reading
 // as the generic serif every AI landing page reaches for.
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -23,8 +23,8 @@ const archivo = Archivo({
   display: "swap",
 });
 
-// Anything that behaves like data on a kitchen ticket — prices, order IDs,
-// MCP tool names, timings — is set in mono. It is a semantic choice here,
+// Anything that behaves like data on a kitchen ticket, prices, order IDs,
+// MCP tool names, timings: is set in mono. It is a semantic choice here,
 // not decoration.
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
@@ -33,9 +33,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SnapOrder — Snap a Photo, Get Your Food",
+  title: "SnapOrder: Snap a Photo, Get Your Food",
   description:
-    "Photograph any dish. SnapOrder identifies it with Gemini vision, finds who cooks it nearest to you through Swiggy, and orders it — in about a minute.",
+    "Photograph any dish. SnapOrder identifies it with Gemini vision, finds who cooks it nearest to you through Swiggy, and orders it, in about a minute.",
   keywords: [
     "food ordering",
     "AI food recognition",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     "snap order",
   ],
   openGraph: {
-    title: "SnapOrder — Snap a Photo, Get Your Food",
+    title: "SnapOrder: Snap a Photo, Get Your Food",
     description:
       "Photograph any dish. We identify it, find who cooks it nearest to you, and order it.",
     type: "website",

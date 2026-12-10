@@ -20,7 +20,7 @@ export default function ChatToggleButton({ onClick, hasAnalysisContext }: Props)
   // height so the order-tracking stub can clear it in turn.
   useDockHeight(ref, "--dock-agent", !inHero);
 
-  // The hero's job is "upload a photo" — on a phone that CTA is full-width and
+  // The hero's job is "upload a photo", on a phone that CTA is full-width and
   // the floating button lands right on top of it. The agent is the secondary
   // path, so it stays out of the way until the hero is behind you.
   //
@@ -50,7 +50,7 @@ export default function ChatToggleButton({ onClick, hasAnalysisContext }: Props)
       tabIndex={inHero ? -1 : 0}
       /* No entrance animation: this control is present for the whole session,
          and `rise` uses fill-mode `both`, so until the animation actually runs
-         the button is held 26px below its docked position — enough to overlap
+         the button is held 26px below its docked position, enough to overlap
          the sticky bill. Reveals belong on content, not on persistent chrome. */
       className={`btn-press-sm group fixed right-4 z-40 flex items-center gap-2.5 rounded-full bg-ink py-3 pl-3 pr-4 text-paper transition-[opacity,transform] duration-300 md:right-8 ${
         inHero
@@ -62,7 +62,7 @@ export default function ChatToggleButton({ onClick, hasAnalysisContext }: Props)
         boxShadow: "2px 2px 0 rgba(206,58,23,0.9)",
       }}
     >
-      {/* Three ticket lines resolving into a cursor — "an agent working",
+      {/* Three ticket lines resolving into a cursor, "an agent working",
           without another chat-bubble glyph. */}
       <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-chilli">
         <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden fill="none">

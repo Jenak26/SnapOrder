@@ -7,9 +7,9 @@ import { useEffect, type RefObject } from "react";
  * <html>, so the other things docked to the bottom of the screen can stack
  * above it instead of on top of it.
  *
- * SnapOrder puts up to four independent fixed elements at the bottom edge —
+ * SnapOrder puts up to four independent fixed elements at the bottom edge:
  * the privacy notice, the sticky bill, the agent button and the order-tracking
- * stub — each rendered from a different place in the tree. On a 390px phone
+ * stub: each rendered from a different place in the tree. On a 390px phone
  * they all landed in the same 194px and overlapped. Hardcoding offsets in each
  * component (the previous approach: `count > 0 ? "bottom-28" : "bottom-6"`)
  * breaks the moment any of them changes height, so each publishes its real

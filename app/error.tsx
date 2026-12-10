@@ -107,7 +107,7 @@ export default function Error({ error, reset }: ErrorBoundaryProps) {
 
           {reportStatus === "sent" && (
             <p className="mt-4 max-w-md border-l-2 border-cardamom bg-cardamom/8 px-4 py-3 text-[13px] font-medium text-cardamom">
-              Logged — thank you.
+              Logged. Thank you.
             </p>
           )}
 

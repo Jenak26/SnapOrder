@@ -138,7 +138,7 @@ export default function DemoPreview({ results, analysis }: Props) {
               </div>
             </div>
 
-            {/* Contact sheet — switching plates is a visual choice, so show
+            {/* Contact sheet, switching plates is a visual choice, so show
                 the plates rather than abstract dots. */}
             {displayResults.length > 1 && (
               <div className="mt-4 flex gap-3">

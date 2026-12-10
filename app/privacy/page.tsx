@@ -68,7 +68,7 @@ export default function PrivacyPage() {
             <span className="display-em">Almost nothing.</span>
           </h1>
           <p className="mono mt-6 text-[11px] text-ink-3">
-            LAST UPDATED — APRIL 2026
+            LAST UPDATED: APRIL 2026
           </p>
         </header>
 

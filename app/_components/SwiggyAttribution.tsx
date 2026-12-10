@@ -11,7 +11,7 @@ const SWIGGY_URL = "https://www.swiggy.com";
  * Builders Club attribution. Swiggy's orange is close enough to the page's
  * chilli that a filled badge would read as SnapOrder's own accent, so the
  * attribution stays a quiet typographic credit and keeps the brand name
- * legible — which is the point of the requirement.
+ * legible: which is the point of the requirement.
  */
 export default function SwiggyAttribution({ variant, className = "" }: Props) {
   if (variant === "inline") {

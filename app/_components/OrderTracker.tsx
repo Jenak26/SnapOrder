@@ -99,7 +99,7 @@ export default function OrderTracker({
       <button
         onClick={() => setIsExpanded(true)}
         /* Centred, so on a phone it would sit across the right-aligned agent
-           button — it stacks above the whole dock instead. */
+           button, it stacks above the whole dock instead. */
         style={{ bottom: `calc(${DOCK.agent} + 1.5rem)` }}
         className="animate-rise fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2.5 pl-5 pr-4 text-paper shadow-[0_16px_40px_-14px_rgba(22,18,14,0.7)]"
       >
@@ -245,7 +245,7 @@ export default function OrderTracker({
 
           {issueReported ? (
             <p className="mt-2.5 border-l-2 border-cardamom bg-cardamom/8 px-4 py-3 text-[13px] font-medium text-cardamom">
-              Reported to Swiggy — thank you
+              Reported to Swiggy. Thank you
             </p>
           ) : (
             <button

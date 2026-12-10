@@ -24,7 +24,7 @@ export default function NotFound() {
           </h1>
 
           <p className="mt-7 max-w-md text-[15px] leading-relaxed text-ink-2">
-            This page isn&apos;t on the menu — it may have been moved, or it
+            This page isn&apos;t on the menu. It may have been moved, or it
             never existed. The kitchen is still open, though.
           </p>
 

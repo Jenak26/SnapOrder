@@ -11,7 +11,7 @@ interface Props {
 }
 
 /**
- * Index numeral, hairline rule, label — then the headline beneath it.
+ * Index numeral, hairline rule, label: then the headline beneath it.
  *
  * Every section on the page opens this way. The repetition is the point:
  * a consistent masthead reads as an edited publication, where a centred

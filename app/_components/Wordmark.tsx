@@ -26,7 +26,7 @@ export default function Wordmark({ className = "", inverted = false }: Props) {
         <circle cx="13" cy="13" r="11.1" stroke={ink} strokeWidth="1.6" />
         {/* the plate */}
         <circle cx="13" cy="13" r="6.2" fill="#ce3a17" />
-        {/* the bite — a notch out of the ring at 1 o'clock */}
+        {/* the bite, a notch out of the ring at 1 o'clock */}
         <circle cx="21.4" cy="5.2" r="3.9" fill={inverted ? "#16120e" : "#f2ece1"} />
         <circle cx="21.4" cy="5.2" r="1.5" fill={ink} />
       </svg>

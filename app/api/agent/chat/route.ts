@@ -43,7 +43,7 @@ const mcpTools: FunctionDeclaration[] = [
   {
     name: "search_restaurants",
     description:
-      "Search for restaurants near the user that serve a dish or cuisine. Returns restaurants each with an `id` — you must use that exact id in search_menu and update_food_cart.",
+      "Search for restaurants near the user that serve a dish or cuisine. Returns restaurants each with an `id`. You must use that exact id in search_menu and update_food_cart.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -56,7 +56,7 @@ const mcpTools: FunctionDeclaration[] = [
   {
     name: "search_menu",
     description:
-      "List a restaurant's menu. Returns items each with an `id` — you must use that exact id in update_food_cart. Call this before adding anything to the cart.",
+      "List a restaurant's menu. Returns items each with an `id`. You must use that exact id in update_food_cart. Call this before adding anything to the cart.",
     parameters: {
       type: Type.OBJECT,
       properties: {

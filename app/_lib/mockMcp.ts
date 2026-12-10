@@ -4,10 +4,10 @@
  * Single owner of every mock tool response used by the chat agent. Two properties
  * matter more than realism of any individual field:
  *
- *  1. **Dish awareness** — responses derive from the dish the user photographed, by
+ *  1. **Dish awareness**: responses derive from the dish the user photographed, by
  *     reusing `generateRecommendations`, the same generator behind the manual
  *     `RestaurantCards` path. Both paths therefore describe one consistent world.
- *  2. **Statefulness** — the cart accumulates across tool calls, so `get_food_cart`
+ *  2. **Statefulness**: the cart accumulates across tool calls, so `get_food_cart`
  *     returns what `update_food_cart` actually put there.
  *
  * The cart lives in module memory, which is safe only because the demo is recorded
@@ -323,7 +323,7 @@ function applyFoodCoupon(session: MockSession, args: { code?: string }): ToolRes
 
   return ok({
     ...recalc(cart),
-    message: `${coupon.code} applied — you saved ₹${coupon.discount}.`,
+    message: `${coupon.code} applied, you saved ₹${coupon.discount}.`,
   });
 }
 

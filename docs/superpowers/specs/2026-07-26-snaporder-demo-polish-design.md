@@ -1,4 +1,4 @@
-# SnapOrder — Demo Coherence & Polish
+# SnapOrder: Demo Coherence & Polish
 
 *Date: 2026-07-26*
 
@@ -17,8 +17,8 @@ Constraints that shape every decision below:
   state persists across requests for the duration of the recording.
 - **Hours, not days.**
 
-The audience is a Swiggy engineer evaluating MCP usage. That makes *coherence* — does the
-data the agent returns make sense, turn after turn — matter more than visual flourish.
+The audience is a Swiggy engineer evaluating MCP usage. That makes *coherence*, does the
+data the agent returns make sense, turn after turn, matter more than visual flourish.
 
 ## Problem
 
@@ -31,12 +31,12 @@ the code:
 | 2 | `search_menu` returns a fixed biryani menu | same | Agent offers Chicken Biryani for any photo |
 | 3 | `update_food_cart` returns literal placeholders | same | Cart displays **"Added Item"** from **"Mocked Restaurant"** |
 | 4 | `get_food_cart` returns a *different* hardcoded cart | same | Cart visibly changes when the agent checks it |
-| 5 | Agent history flattened to text between turns | `route.ts:239` | "Add it to my cart" stalls — IDs from turn 1 are gone |
+| 5 | Agent history flattened to text between turns | `route.ts:239` | "Add it to my cart" stalls, IDs from turn 1 are gone |
 | 6 | No lat/lng reaches the agent | `useAgentChat.ts:44` | `get_addresses` hallucinates, or the agent stops to ask |
 | 7 | Tracker takes 100+ s to reach Delivered | `OrderTracker.tsx:36` (20 s × 6 polls) | Dead air, or a cut that looks like a fake |
 | 8 | Order restaurant name hardcoded | `page.tsx:36` | Tracker says "SnapOrder Delivery" |
 | 9 | Auto-opener rendered in the user's bubble | `useAgentChat.ts:170` | User appears to say "I can see Biryani in your photo" |
-| 10 | `/api/auth/session` 500s every 60 s | `session.ts:15` — `SESSION_SECRET` unset | Red **"1 Issue"** dev badge, bottom-left, for the entire recording |
+| 10 | `/api/auth/session` 500s every 60 s | `session.ts:15`, `SESSION_SECRET` unset | Red **"1 Issue"** dev badge, bottom-left, for the entire recording |
 
 Defects 1–4 share a root cause: `callMockTool` is a 60-line `switch` of frozen literals
 with no awareness of the detected dish and no memory between calls.
@@ -50,7 +50,7 @@ self-renewing.
 
 | # | Defect | On-camera symptom |
 | --- | --- | --- |
-| V1 | Two competing primary CTAs in the navbar | "Connect Swiggy Account" and "Order Now" are both orange gradient, adjacent, with a bare unstyled cart icon between them. No hierarchy — and the more prominent one is the button that errors |
+| V1 | Two competing primary CTAs in the navbar | "Connect Swiggy Account" and "Order Now" are both orange gradient, adjacent, with a bare unstyled cart icon between them. No hierarchy, and the more prominent one is the button that errors |
 | V2 | `PrivacyNotice` shares `z-50` with `CartSidebar` and `ChatPanel` | Bottom bar collides with the "Chat with AI" FAB and sticky cart; layers unpredictably when the chat opens |
 | V3 | Location badge reads "Chennai **(default)**" | Announces to the reviewer that geolocation failed |
 | V4 | Inconsistent vertical rhythm | Large dead space between the hero's social-proof row and the Upload section |
@@ -59,26 +59,26 @@ self-renewing.
 
 ## Approach
 
-Rejected — **scripted rail**: hard-code one perfect path. Lowest camera risk, but it breaks
+Rejected, **scripted rail**: hard-code one perfect path. Lowest camera risk, but it breaks
 on any unscripted input and demonstrates the opposite of agentic tool use.
 
-Rejected — **visual polish only**: leaves "Mocked Restaurant" and biryani-for-pizza intact,
+Rejected, **visual polish only**: leaves "Mocked Restaurant" and biryani-for-pizza intact,
 which is precisely what this audience notices.
 
-Chosen — **coherent mock + agent memory**. Make the mock MCP layer dish-aware and stateful
+Chosen, **coherent mock + agent memory**. Make the mock MCP layer dish-aware and stateful
 so every tool response is consistent with the photo and with the previous call, then fix the
 two defects that make the conversation stall. Visual polish rides on top.
 
 ## Design
 
-### 1. `app/_lib/mockMcp.ts` — one module, all mock tool responses
+### 1. `app/_lib/mockMcp.ts`: one module, all mock tool responses
 
 Replaces the `callMockTool` switch. Single owner of mock MCP behaviour.
 
 **Dish-aware discovery.** Reuses `generateRecommendations(dish, cuisine)` from
 `mockRestaurants.ts`, which already selects a matching catalog (burger / pizza / biryani /
 dosa / pasta) and falls back to cuisine-derived names with the dish in `popular`. Reusing it
-means the agent path and the manual `RestaurantCards` path tell the same story — a reviewer
+means the agent path and the manual `RestaurantCards` path tell the same story, a reviewer
 who tries both sees one consistent world.
 
 `search_menu` delegates to `generateMockMenuSections(restaurant)`, so the identified dish
@@ -91,7 +91,7 @@ and pass it as `restaurant.id`, so `generateMockMenuSections` produces item IDs 
 **Stateful cart.** A module-level `Map<sessionId, MockCart>`. `update_food_cart` looks the
 item up in the generated menu and appends its **real name and price**; `get_food_cart` returns
 what was actually accumulated. Switching restaurants clears the cart, mirroring Swiggy's real
-single-restaurant constraint — worth showing on camera. `sessionId` is generated client-side
+single-restaurant constraint, worth showing on camera. `sessionId` is generated client-side
 and sent with each request.
 
 > Module state is safe here only because the recording is local and single-process. If this
@@ -101,7 +101,7 @@ and sent with each request.
 cart; `apply_food_coupon` computes the discount and returns updated totals, so the applied
 saving is visible rather than merely asserted in prose.
 
-**Order placement** returns `{ orderId, estimatedDelivery, restaurantName, total }` — the
+**Order placement** returns `{ orderId, estimatedDelivery, restaurantName, total }`, the
 fields the tracker needs, which the current mock omits.
 
 ### 2. Agent memory across turns
@@ -123,7 +123,7 @@ them with every request. The system prompt pins them:
 > The user is at latitude {lat}, longitude {lng}. Call `get_addresses` with exactly these
 > coordinates. Never ask the user for their location.
 
-Removes the stall at the very first tool call — the worst possible place for one.
+Removes the stall at the very first tool call, the worst possible place for one.
 
 ### 4. Tracker fidelity
 
@@ -140,11 +140,11 @@ Rephrase the auto-opener from the agent-voiced *"I can see Biryani in your photo
 it on Swiggy near you!"* (rendered as the **user's** message) to a natural user request:
 *"Find {dish} near me and show me the best options."* The agent's reply then reads correctly.
 
-### 6. Clean frame (P0 — visible for the whole recording)
+### 6. Clean frame (P0: visible for the whole recording)
 
 - **Add `SESSION_SECRET`** to `.env.local` so `/api/auth/session` returns a clean
   `isConnected: false` instead of throwing.
-- **`devIndicators: false`** in `next.config.ts` — belt and braces, so no dev overlay can
+- **`devIndicators: false`** in `next.config.ts`: belt and braces, so no dev overlay can
   appear in frame even if something else errors mid-take.
 - The "Connect Swiggy Account" button still leads to an error toast, because OAuth genuinely
   is not configured. Handled by V1 below rather than by hiding it.
@@ -154,23 +154,23 @@ it on Swiggy near you!"* (rendered as the **user's** message) to a natural user 
 Grouped by how much they change what the reviewer sees.
 
 **Navbar hierarchy (V1).** Three controls currently compete: two orange gradient buttons and
-a bare cart icon. Demote "Connect Swiggy Account" to an outline/ghost treatment — it is a
-*status affordance*, not the primary action — leaving "Order Now" as the single filled CTA.
+a bare cart icon. Demote "Connect Swiggy Account" to an outline/ghost treatment, it is a
+*status affordance*, not the primary action: leaving "Order Now" as the single filled CTA.
 Give the cart icon a real button surface with an item-count badge, so it reads as a control
 rather than floating glyph. This also de-emphasises the one button that cannot work today.
 
 **Layering (V2).** `PrivacyNotice`, `CartSidebar`, and `ChatPanel` all sit at `z-50`. Assign a
-scale — notice `z-40`, sticky cart `z-45`, panels `z-50`, toasts above — so opening the chat
+scale, notice `z-40`, sticky cart `z-45`, panels `z-50`, toasts above, so opening the chat
 over the notice is deterministic rather than DOM-order luck.
 
-**Chat panel — the centrepiece.** This is what the recording is about, so it gets the most
+**Chat panel: the centrepiece.** This is what the recording is about, so it gets the most
 attention:
 
 - **Tool chips** carry the friendly `TOOL_DISPLAY_NAMES` label *plus* the raw MCP tool name
   in a mono badge, and gain a checkmark on completion. For this audience the literal
   `update_food_cart` string is the evidence, not noise. Single most important visual in the video.
 - **Typewriter reveal** on agent text, so a whole-response paste reads as genuine streaming.
-- **Result affordances** — when the agent returns restaurants or an order total, render a
+- **Result affordances**: when the agent returns restaurants or an order total, render a
   compact card in the message rather than a wall of prose.
 
 **Supporting polish.**
@@ -182,18 +182,18 @@ attention:
   transition loses its dead space.
 
 The existing token system (zinc/orange, `.glass`, `.glow-orange`, `fade-up`/`scale-in`
-keyframes) is good and stays as-is — every change above composes from tokens already in
+keyframes) is good and stays as-is, every change above composes from tokens already in
 `globals.css`. No new design language, no restyling of what already works.
 
 ## Out of scope
 
 Deliberately excluded, and why:
 
-- **Real checkout** (`/api/checkout`, wiring the dead `placeOrderSafe`) — invisible in a mock
+- **Real checkout** (`/api/checkout`, wiring the dead `placeOrderSafe`), invisible in a mock
   recording.
-- **Routing the chat agent through `SwiggyProvider`'s retry/logging** — correct, but changes
+- **Routing the chat agent through `SwiggyProvider`'s retry/logging**, correct, but changes
   nothing on camera and risks destabilising the demo path hours before recording.
-- **README accuracy pass** — the README claims `/api/checkout` exists and that `placeOrderSafe`
+- **README accuracy pass**: the README claims `/api/checkout` exists and that `placeOrderSafe`
   is wired, neither of which is true. Worth fixing before a reviewer reads the repo, but it is
   not part of the recording.
 - **Reconciling the dual cart systems** (Zustand vs MCP). Real architectural debt; too large
@@ -221,5 +221,5 @@ A single unbroken take in which:
 - **Gemini free-tier 429.** A full flow is 6–8 `generateContent` calls; a rate limit
   mid-recording is plausible. Already handled with a clear message, but the mitigation is
   operational: do a dry run, then wait a minute before the real take.
-- **Non-determinism.** The agent may choose a different tool order between takes. Acceptable —
-  it is a genuine agent — but expect to record more than one take.
+- **Non-determinism.** The agent may choose a different tool order between takes. Acceptable:
+  it is a genuine agent, but expect to record more than one take.

@@ -84,8 +84,8 @@ Browser (Next.js on Vercel)
 | Frontend | Next.js 16 (App Router) | File-based routing, API routes, SSE streaming |
 | Language | TypeScript (strict) | End-to-end type safety |
 | Styling | Tailwind CSS v4 | Dark glassmorphism theme, mobile-first |
-| AI — Vision | Gemini 2.5 Flash | Dish identification from user photo |
-| AI — Agent | Gemini 2.5 Flash (tool-use) | Orchestrates MCP tool calls in agentic loop |
+| AI: Vision | Gemini 2.5 Flash | Dish identification from user photo |
+| AI: Agent | Gemini 2.5 Flash (tool-use) | Orchestrates MCP tool calls in agentic loop |
 | MCP Client | @modelcontextprotocol/sdk | StreamableHTTPClientTransport to Swiggy |
 | State | Zustand + persist | Cart, order, and session state with localStorage |
 | Polling | SWR | Background order tracking with 20s revalidation interval |

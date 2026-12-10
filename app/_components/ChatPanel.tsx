@@ -70,7 +70,7 @@ function TypewriterText({ text, animate }: { text: string; animate: boolean }) {
 }
 
 /**
- * Tool chip. Shows a human label *and* the literal MCP tool name — for a
+ * Tool chip. Shows a human label *and* the literal MCP tool name, for a
  * Swiggy reviewer the raw `update_food_cart` string is the evidence, not
  * noise. Rendered as a ticket line, monospaced, with a state rule down the
  * left edge.
@@ -204,7 +204,7 @@ export default function ChatPanel({
               </h2>
               <p className="mt-4 max-w-[30ch] text-[14px] leading-relaxed text-ink-2">
                 It can search kitchens, read menus, apply coupons and place the
-                order — and it shows you every call it makes.
+                order, and it shows you every call it makes.
               </p>
 
               <ul className="mt-8 border-t border-rule">
@@ -330,7 +330,7 @@ export default function ChatPanel({
             </button>
           </form>
           <p className="label mt-2.5 text-center text-[9px]">
-            The agent can be wrong — check the bill before ordering
+            The agent can be wrong. Check the bill before ordering
           </p>
         </div>
       </aside>

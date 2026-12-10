@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════════════
-   SNAPORDER — "KITCHEN TICKET"
+   SNAPORDER, "KITCHEN TICKET"
    Warm editorial print meets thermal receipt.
 
    The photography is moody, low-key, plate-on-dark-wood food editorial.
@@ -12,7 +12,7 @@
 
 @theme inline {
   /* ── Paper & ink ─────────────────────────────────────────── */
-  --color-paper: #f2ece1;      /* page ground — unbleached stock */
+  --color-paper: #f2ece1;      /* page ground: unbleached stock */
   --color-paper-2: #e8dfd0;    /* recessed wells, table rows     */
   --color-card: #fcfaf6;       /* raised card / receipt stock    */
   --color-ink: #16120e;        /* espresso, near-black           */
@@ -22,10 +22,10 @@
   --color-rule-soft: rgba(22, 18, 14, 0.07);
 
   /* ── Spice ───────────────────────────────────────────────── */
-  --color-chilli: #ce3a17;     /* primary accent — kashmiri red  */
+  --color-chilli: #ce3a17;     /* primary accent: kashmiri red  */
   --color-chilli-2: #a62a0d;   /* pressed / hover                */
   --color-chilli-tint: #f7e6df;
-  --color-turmeric: #dd9c22;   /* secondary — ratings, warmth    */
+  --color-turmeric: #dd9c22;   /* secondary: ratings, warmth    */
   --color-cardamom: #2f6b4c;   /* veg, success, confirmations    */
   --color-danger: #b3271a;
 
@@ -82,7 +82,7 @@ body {
 
 /* Paper grain, tiled behind the content rather than blended over it.
    A full-viewport `position: fixed` layer with `mix-blend-mode: multiply`
-   forces the entire page into one blended compositing pass on every scroll —
+   forces the entire page into one blended compositing pass on every scroll:
    expensive on a page this long, and it made Chrome drop frames outright.
    Painting the grain into the body background costs nothing and, at this
    opacity, is visually indistinguishable. */
@@ -106,7 +106,7 @@ body {
 
 /* ═══ Typography ═════════════════════════════════════════════
 
-   Fraunces carries the voice — a variable serif with SOFT and WONK axes,
+   Fraunces carries the voice, a variable serif with SOFT and WONK axes,
    so headlines can be genuinely idiosyncratic rather than "a serif".
    Archivo runs the interface. JetBrains Mono handles anything that behaves
    like data on a ticket: prices, IDs, tool names, timings.
@@ -182,7 +182,7 @@ body {
 
 .zigzag-paper { background: var(--color-paper); }
 
-/* Ledger ruling — faint horizontal lines, like a kitchen order pad. */
+/* Ledger ruling, faint horizontal lines, like a kitchen order pad. */
 .ledger {
   background-image: repeating-linear-gradient(
     to bottom,
@@ -329,7 +329,7 @@ body {
 
    Deliberately no `will-change`: these animate once and then never again, so
    a permanent hint would pin a compositor layer per element for the life of
-   the page — wasted memory, and it made Chrome skip repaints on programmatic
+   the page, wasted memory, and it made Chrome skip repaints on programmatic
    scroll jumps. */
 [data-reveal] {
   opacity: 0;

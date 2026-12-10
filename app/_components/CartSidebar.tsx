@@ -11,7 +11,7 @@ import SwiggyAttribution from "./SwiggyAttribution";
  *
  * Mono figures in a right-aligned column, dashed perforations between
  * sections, a torn bottom edge. It is the one object in a food app everybody
- * already knows the shape of, so it needs no explaining — and it makes the
+ * already knows the shape of, so it needs no explaining, and it makes the
  * arithmetic legible in a way stacked pills never did.
  */
 export default function CartSidebar() {
@@ -170,7 +170,7 @@ export default function CartSidebar() {
 
                     {/* Always visible on touch. Hover-to-reveal keeps the bill
                         quiet on a pointer device, but on a phone there is no
-                        hover — the control was simply unreachable. */}
+                        hover, the control was simply unreachable. */}
                     <button
                       onClick={() => removeItem(item.id)}
                       className="flex h-10 items-center gap-1.5 rounded-full px-2 text-ink-3 transition-all hover:text-danger focus-visible:opacity-100 sm:h-7 sm:opacity-0 sm:group-hover:opacity-100"
@@ -210,7 +210,7 @@ export default function CartSidebar() {
               />
               {deliveryFee > 0 && (
                 <p className="text-[10px] text-ink-3">
-                  Free over ₹500 — ₹{500 - subtotal} to go
+                  Free over ₹500 · ₹{500 - subtotal} to go
                 </p>
               )}
               {discount > 0 && (
@@ -250,14 +250,14 @@ export default function CartSidebar() {
                     Sending to the kitchen…
                   </>
                 ) : (
-                  <>Place order — ₹{grandTotal}</>
+                  <>Place order · ₹{grandTotal}</>
                 )}
               </button>
 
               <SwiggyAttribution variant="footer" className="mt-3" />
             </div>
 
-            {/* Torn edge — the bill ends where the paper ends. */}
+            {/* Torn edge, the bill ends where the paper ends. */}
             <div className="zigzag" />
           </div>
         )}

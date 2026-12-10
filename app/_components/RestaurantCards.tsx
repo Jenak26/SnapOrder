@@ -141,7 +141,7 @@ export default function RestaurantCards({ analysis }: Props) {
                       <SwiggyAttribution variant="inline" className="ml-auto" />
                     </div>
 
-                    {/* Most popular — one-tap add without opening the menu. */}
+                    {/* Most popular, one-tap add without opening the menu. */}
                     <div className="mt-4 flex items-center justify-between gap-4 bg-paper-2 px-4 py-3">
                       <div className="min-w-0">
                         <p className="label text-[9px]">Most ordered</p>
