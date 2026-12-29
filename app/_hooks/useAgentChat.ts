@@ -2,6 +2,8 @@ import { useState, useCallback, useEffect, useId, useRef } from "react";
 import type { ChatMessage, ToolCallEvent } from "@/app/_services/types";
 import type { AnalyzeImageResult } from "@/app/_lib/types";
 import { useCartStore } from "@/app/_lib/cartStore";
+import { useLiveStore } from "@/app/_lib/liveStore";
+import type { LiveCart } from "@/app/_lib/swiggy/types";
 
 interface OrderPlacedPayload {
   orderId: string;
@@ -15,6 +17,8 @@ interface AgentChatOptions {
   onOrderPlaced?: (payload: OrderPlacedPayload) => void;
   lat?: number;
   lng?: number;
+  live: boolean;
+  onOpenCheckout: () => void;
 }
 
 export function useAgentChat({
@@ -22,6 +26,8 @@ export function useAgentChat({
   onOrderPlaced,
   lat,
   lng,
+  live,
+  onOpenCheckout,
 }: AgentChatOptions) {
   const [conversationHistory, setConversationHistory] = useState<ChatMessage[]>([]);
   const [activeTool, setActiveTool] = useState<string | null>(null);
@@ -72,11 +78,25 @@ export function useAgentChat({
             conversationHistory,
             geminiHistory: geminiHistoryRef.current,
             dishAnalysis,
-            lat,
-            lng,
+            ...(live
+              ? { addressId: useLiveStore.getState().addressId }
+              : { lat, lng }),
             sessionId,
           }),
         });
+
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          setConversationHistory((prev) => [
+            ...prev,
+            {
+              role: "agent",
+              content: body.error ?? "Something went wrong. Please try again.",
+              timestamp: new Date(),
+            },
+          ]);
+          return;
+        }
 
         if (!res.body) throw new Error("No readable stream");
 
@@ -154,6 +174,10 @@ export function useAgentChat({
               patchLastMessage({ toolCalls: currentToolCalls });
             } else if (data.type === "cart_update") {
               cartSync(data.cart as Parameters<typeof cartSync>[0]);
+            } else if (data.type === "live_cart") {
+              useLiveStore.getState().setCart(data.cart as LiveCart);
+            } else if (data.type === "open_checkout") {
+              onOpenCheckout();
             } else if (data.type === "order_placed") {
               onOrderPlaced?.({
                 orderId: data.orderId as string,
@@ -213,17 +237,18 @@ export function useAgentChat({
         setActiveTool(null);
       }
     },
-    [conversationHistory, dishAnalysis, cartSync, onOrderPlaced, lat, lng, sessionId]
+    [conversationHistory, dishAnalysis, cartSync, onOrderPlaced, lat, lng, live, onOpenCheckout, sessionId]
   );
 
   // Open the conversation on the user's behalf once a photo has been analysed.
   // Phrased as a request the user would make, since it renders in their bubble.
   useEffect(() => {
-    if (dishAnalysis && !hasSentInitialMessage.current && conversationHistory.length === 0) {
+    // Live results already show on the page, so the agent waits to be asked.
+    if (!live && dishAnalysis && !hasSentInitialMessage.current && conversationHistory.length === 0) {
       hasSentInitialMessage.current = true;
       sendMessage(`Find ${dishAnalysis.dish_name} near me and show me the best options.`);
     }
-  }, [dishAnalysis, sendMessage, conversationHistory.length]);
+  }, [live, dishAnalysis, sendMessage, conversationHistory.length]);
 
   return {
     conversationHistory,

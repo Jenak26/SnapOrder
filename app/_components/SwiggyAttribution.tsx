@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 type SwiggyAttributionVariant = "inline" | "footer" | "powered-by";
 
 interface Props {
@@ -36,11 +38,10 @@ export default function SwiggyAttribution({ variant, className = "" }: Props) {
         href={SWIGGY_URL}
         target="_blank"
         rel="noreferrer"
-        className={`label inline-flex items-center gap-1.5 transition-colors hover:text-chilli ${className}`}
-        aria-label="Powered by Swiggy MCP"
+        className={`inline-flex items-center gap-2 text-[14px] font-medium text-ink ${className}`}
       >
-        <span className="h-1 w-1 rounded-full bg-chilli" aria-hidden="true" />
-        Powered by Swiggy MCP
+        <Image src="/swiggy-square.jpg" alt="" width={24} height={24} className="rounded-[20%]" />
+        Powered by Swiggy
       </a>
     );
   }

@@ -7,6 +7,8 @@ export interface ActiveOrder {
   orderId: string;
   estimatedDelivery?: Date;
   restaurantName: string;
+  /** A real Swiggy order, as opposed to one made up by the demo. */
+  live?: boolean;
 }
 
 interface OrderState {

@@ -1,29 +1,13 @@
 import { NextRequest } from "next/server";
 import { GoogleGenAI, Type, FunctionDeclaration, Content } from "@google/genai";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { getSession } from "@/app/_lib/session";
 import { callMockTool } from "@/app/_lib/mockMcp";
-
-const isMockMode =
-  process.env.NEXT_PUBLIC_MOCK_MODE === "true" ||
-  process.env.RESTAURANT_DATA_PROVIDER !== "swiggy";
-
-async function getSwiggyToken() {
-  try {
-    const session = await getSession();
-    if (
-      session.swiggyToken &&
-      (!session.tokenExpiry || session.tokenExpiry > Date.now())
-    ) {
-      return session.swiggyToken;
-    }
-  } catch {
-    // Fall back to env var when OAuth session config is unavailable in dev.
-  }
-
-  return process.env.SWIGGY_TOKEN || "";
-}
+import {
+  openSwiggy,
+  swiggyErrorResponse,
+  type SwiggyConnection,
+} from "@/app/_lib/swiggy/client";
+import { isLiveMode } from "@/app/_lib/swiggy/config";
+import { livePrompt, liveTools, runLiveTool, type AgentToolResult } from "@/app/_lib/swiggy/agentTools";
 
 // ── MCP Tool Definitions for Gemini ──
 const mcpTools: FunctionDeclaration[] = [
@@ -134,12 +118,14 @@ const mcpTools: FunctionDeclaration[] = [
  */
 const AGENT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
-function isRateLimited(error: unknown) {
+function isBusy(error: unknown) {
   const message =
     error instanceof Error ? error.message : JSON.stringify(error ?? "");
   return (
     message.includes("429") ||
+    message.includes("503") ||
     message.includes("RESOURCE_EXHAUSTED") ||
+    message.includes("UNAVAILABLE") ||
     message.includes("quota")
   );
 }
@@ -156,42 +142,12 @@ async function generateWithFallback(
       return await ai.models.generateContent({ model, contents, config });
     } catch (error) {
       lastError = error;
-      if (!isRateLimited(error)) throw error;
-      console.warn(`[agent] ${model} rate limited, falling back`);
+      if (!isBusy(error)) throw error;
+      console.warn(`[agent] ${model} is busy, falling back`);
     }
   }
 
   throw lastError;
-}
-
-// ── Real MCP Logic ──
-async function callRealTool(
-  name: string,
-  args: Record<string, unknown>,
-  token: string
-) {
-  const client = new Client(
-    { name: "snaporder-agent", version: "0.1.0" },
-    { capabilities: {} }
-  );
-  const transport = new StreamableHTTPClientTransport(
-    new URL("https://mcp.swiggy.com/food"),
-    { requestInit: { headers: { Authorization: `Bearer ${token}` } } }
-  );
-
-  await client.connect(transport);
-  try {
-    const response = await client.callTool({ name, arguments: args });
-    const textContent = (response.content as { type: string; text?: string }[])?.find(
-      (c) => c.type === "text"
-    );
-    if (!textContent?.text) {
-      return { success: false, error: "Invalid MCP response format" };
-    }
-    return JSON.parse(textContent.text);
-  } finally {
-    await client.close();
-  }
 }
 
 // ── Streaming SSE API ──
@@ -205,14 +161,30 @@ export async function POST(req: NextRequest) {
       lat,
       lng,
       sessionId = "default",
+      addressId,
     } = await req.json();
 
-    const swiggyToken = await getSwiggyToken();
+    // Opened before the stream starts: a token refresh has to set cookies, and
+    // headers are already gone once the first event is sent.
+    let swiggy: SwiggyConnection | null = null;
+    if (isLiveMode()) {
+      if (typeof addressId !== "string" || !addressId) {
+        return Response.json(
+          { error: "Connect Swiggy and choose a delivery address first.", code: "auth" },
+          { status: 400 }
+        );
+      }
+      try {
+        swiggy = await openSwiggy();
+      } catch (error) {
+        return swiggyErrorResponse(error);
+      }
+    }
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const hasCoords = typeof lat === "number" && typeof lng === "number";
 
-    const systemPrompt = `You are SnapOrder, a friendly AI food ordering agent powered by Swiggy.
+    const demoPrompt = `You are SnapOrder, a friendly AI food ordering agent powered by Swiggy.
 
 Ordering flow:
 - Call get_addresses first, before searching restaurants.${
@@ -227,7 +199,7 @@ Ordering flow:
 - Confirm explicitly with the user before calling place_food_order.
 
 Style:
-- Keep replies to 2-3 sentences. Be warm and concrete.
+- Keep replies to 2-3 sentences of plain text, with no Markdown. Be warm and concrete.
 - Name the real dishes and prices returned by the tools.
 - Mention that results come from Swiggy when you first show them.
 ${
@@ -235,6 +207,8 @@ ${
     ? `\nContext: the user just photographed ${dishAnalysis.dish_name} (${dishAnalysis.cuisine} cuisine). Search for that dish first.`
     : ""
 }`;
+
+    const systemPrompt = swiggy ? livePrompt(dishAnalysis) : demoPrompt;
 
     // Prefer the structured history round-tripped from the client: it preserves
     // functionCall / functionResponse parts, which a text-only reconstruction loses.
@@ -264,13 +238,14 @@ ${
         try {
           let isDone = false;
           let guard = 0;
+          let cartChangeFailed = false;
 
           while (!isDone && guard < 12) {
             guard++;
 
             const response = await generateWithFallback(ai, currentHistory, {
               systemInstruction: systemPrompt,
-              tools: [{ functionDeclarations: mcpTools }],
+              tools: [{ functionDeclarations: swiggy ? liveTools : mcpTools }],
               temperature: 0.2,
             });
 
@@ -299,13 +274,13 @@ ${
                 sendEvent("tool_call", { tool: fc.name, status: "running" });
 
                 const args = (fc.args || {}) as Record<string, unknown>;
-                const result = isMockMode
-                  ? await callMockTool(fc.name, args, {
+                const result: AgentToolResult = swiggy
+                  ? await runLiveTool(swiggy.call, fc.name, args, addressId)
+                  : await callMockTool(fc.name, args, {
                       sessionId,
                       dish: dishAnalysis?.dish_name,
                       cuisine: dishAnalysis?.cuisine,
-                    })
-                  : await callRealTool(fc.name, args, swiggyToken);
+                    });
 
                 sendEvent("tool_result", {
                   tool: fc.name,
@@ -315,11 +290,23 @@ ${
                     : (result as { error?: string }).error || "Failed",
                 });
 
+                if (["update_food_cart", "apply_food_coupon"].includes(fc.name)) {
+                  cartChangeFailed = !result.success;
+                }
+
+                if (result.success && result.liveCart) {
+                  sendEvent("live_cart", { cart: result.liveCart });
+                }
+                if (result.success && result.openCheckout) {
+                  sendEvent("open_checkout", {});
+                }
+
                 const data = result.success
                   ? ((result as { data: Record<string, unknown> }).data ?? {})
                   : {};
 
                 if (
+                  !swiggy &&
                   result.success &&
                   ["update_food_cart", "get_food_cart", "apply_food_coupon"].includes(
                     fc.name
@@ -329,7 +316,7 @@ ${
                   sendEvent("cart_update", { cart: data });
                 }
 
-                if (fc.name === "place_food_order" && result.success) {
+                if (!swiggy && fc.name === "place_food_order" && result.success) {
                   sendEvent("order_placed", {
                     orderId: data.orderId,
                     eta: data.estimatedDelivery || data.eta,
@@ -339,7 +326,12 @@ ${
                 }
 
                 functionResponsesParts.push({
-                  functionResponse: { name: fc.name, response: result },
+                  functionResponse: {
+                    name: fc.name,
+                    response: result.success
+                      ? { success: true, data: result.data }
+                      : { success: false, error: result.error },
+                  },
                 });
               }
 
@@ -350,6 +342,11 @@ ${
             } else {
               isDone = true;
             }
+          }
+
+          // The model can claim success after a refusal, so state the outcome ourselves.
+          if (swiggy && cartChangeFailed) {
+            sendEvent("text", { content: "\n\nYour last cart change did not go through." });
           }
 
           // Hand the structured history back so the next turn keeps tool context.
@@ -365,6 +362,8 @@ ${
             closed = true;
             controller.close();
           }
+        } finally {
+          await swiggy?.close();
         }
       },
     });

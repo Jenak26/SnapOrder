@@ -1,125 +1,34 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { getSession } from "@/app/_lib/session";
 import type { NextRequest } from "next/server";
+import { withSwiggy } from "@/app/_lib/swiggy/client";
+import { isLiveMode } from "@/app/_lib/swiggy/config";
 
 interface ReportErrorBody {
   errorMessage?: string;
   correlationId?: string;
-  sessionId?: string;
   context?: string;
-}
-
-const isMockMode =
-  process.env.NEXT_PUBLIC_MOCK_MODE === "true" ||
-  process.env.RESTAURANT_DATA_PROVIDER !== "swiggy";
-
-const fallbackResponse = (correlationId: string) =>
-  Response.json({
-    success: true,
-    reportId: correlationId,
-    fallback: true,
-  });
-
-async function getSwiggyToken() {
-  try {
-    const session = await getSession();
-    if (
-      session.swiggyToken &&
-      (!session.tokenExpiry || session.tokenExpiry > Date.now())
-    ) {
-      return session.swiggyToken;
-    }
-  } catch {
-    // The reporter must stay quiet even when OAuth sessions are not configured.
-  }
-
-  return process.env.SWIGGY_TOKEN || "";
-}
-
-interface McpTextContent {
-  type: string;
-  text?: string;
-}
-
-function extractReportText(response: Awaited<ReturnType<Client["callTool"]>>) {
-  const content = Array.isArray(response.content)
-    ? (response.content as McpTextContent[])
-    : [];
-  const textContent = content.find(
-    (content) => content.type === "text" && "text" in content
-  );
-
-  if (!textContent?.text) {
-    return "Swiggy issue report submitted.";
-  }
-
-  try {
-    const parsed = JSON.parse(textContent.text);
-    const report = parsed.data?.report || parsed.report || parsed.data;
-    return typeof report === "string" ? report : JSON.stringify(report);
-  } catch {
-    return textContent.text;
-  }
+  tool?: string;
+  orderId?: string;
 }
 
 export async function POST(req: NextRequest) {
-  let correlationId = `ERR_${Date.now()}`;
+  const body = ((await req.json().catch(() => null)) ?? {}) as ReportErrorBody;
+  const reportId = body.correlationId || `ERR_${Date.now()}`;
 
+  // Reporting must never raise a second error, but it must not claim a report
+  // reached Swiggy when it didn't: `delivered` says which.
+  if (!isLiveMode()) return Response.json({ success: true, reportId, delivered: false });
   try {
-    const body = (await req.json()) as ReportErrorBody;
-    const {
-      errorMessage = "Unknown SnapOrder error",
-      sessionId,
-      context = "unspecified",
-    } = body;
-
-    correlationId = body.correlationId || correlationId;
-
-    if (isMockMode) {
-      return fallbackResponse(correlationId);
-    }
-
-    const swiggyToken = await getSwiggyToken();
-    if (!swiggyToken) {
-      return fallbackResponse(correlationId);
-    }
-
-    const client = new Client(
-      { name: "snaporder-error-reporter", version: "0.1.0" },
-      { capabilities: {} }
+    const report = await withSwiggy((call) =>
+      call("report_error", {
+        tool: body.tool || "track_food_order",
+        domain: "food",
+        errorMessage: body.errorMessage || "Unknown SnapOrder error",
+        flowDescription: `SnapOrder | ${reportId} | ${body.context ?? "unspecified"}`,
+        toolContext: body.orderId ? { orderId: body.orderId } : undefined,
+      })
     );
-    const transport = new StreamableHTTPClientTransport(
-      new URL("https://mcp.swiggy.com/food"),
-      {
-        requestInit: {
-          headers: { Authorization: `Bearer ${swiggyToken}` },
-        },
-      }
-    );
-
-    await client.connect(transport);
-
-    try {
-      const response = await client.callTool({
-        name: "report_error",
-        arguments: {
-          error_message: errorMessage,
-          context: `SnapOrder | ${correlationId} | ${
-            sessionId ?? "unknown"
-          } | ${context}`,
-        },
-      });
-
-      return Response.json({
-        success: true,
-        report: extractReportText(response),
-        reportId: correlationId,
-      });
-    } finally {
-      await client.close();
-    }
+    return Response.json({ success: true, reportId, delivered: true, reportLink: report.reportLink });
   } catch {
-    return fallbackResponse(correlationId);
+    return Response.json({ success: true, reportId, delivered: false });
   }
 }

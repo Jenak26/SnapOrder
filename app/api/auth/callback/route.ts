@@ -1,65 +1,39 @@
-import { getSession } from "@/app/_lib/session";
 import type { NextRequest } from "next/server";
-
-const homeUrl = (req: NextRequest, params: Record<string, string>) => {
-  const url = new URL("/", req.url);
-  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
-  return url;
-};
+import { getSession } from "@/app/_lib/session";
+import { exchangeCode } from "@/app/_lib/swiggy/auth";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const code = searchParams.get("code");
-  const state = searchParams.get("state");
-  const session = await getSession();
+  const home = (query: string) => Response.redirect(new URL(`/?${query}`, req.url));
+  const params = req.nextUrl.searchParams;
+  const code = params.get("code");
+  const state = params.get("state");
 
-  if (!code || !state || state !== session.oauthState) {
-    return Response.redirect(
-      homeUrl(req, { auth: "error", reason: "state_mismatch" })
-    );
+  const session = await getSession();
+  const { oauthState, pkceVerifier, oauthRedirectUri, oauthClientId } = session;
+  // One attempt per login: a replayed callback finds nothing to match.
+  delete session.oauthState;
+  delete session.pkceVerifier;
+  delete session.oauthRedirectUri;
+  await session.save();
+
+  if (!state || !oauthState || state !== oauthState) {
+    return home("auth=error&reason=state_mismatch");
+  }
+  if (params.get("error")) return home("auth=error&reason=denied");
+  if (!code || !pkceVerifier || !oauthRedirectUri) {
+    return home("auth=error&reason=token_exchange");
   }
 
   try {
-    const response = await fetch("https://mcp.swiggy.com/oauth/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        client_id: process.env.SWIGGY_CLIENT_ID || "",
-        client_secret: process.env.SWIGGY_CLIENT_SECRET || "",
-        redirect_uri: process.env.SWIGGY_REDIRECT_URI || "",
-        code_verifier: session.pkceVerifier || "",
-      }),
+    await exchangeCode({
+      code,
+      verifier: pkceVerifier,
+      redirectUri: oauthRedirectUri,
+      clientId: oauthClientId,
     });
-
-    if (!response.ok) {
-      throw new Error("Token exchange failed");
-    }
-
-    const tokenData = (await response.json()) as {
-      access_token?: string;
-      expires_in?: number;
-    };
-
-    if (!tokenData.access_token) {
-      throw new Error("Missing access token");
-    }
-
-    session.swiggyToken = tokenData.access_token;
-    session.tokenExpiry = Date.now() + (tokenData.expires_in || 5 * 24 * 60 * 60) * 1000;
-    delete session.pkceVerifier;
-    delete session.oauthState;
-    await session.save();
-
-    return Response.redirect(homeUrl(req, { auth: "success" }));
-  } catch {
-    delete session.pkceVerifier;
-    delete session.oauthState;
-    await session.save();
-
-    return Response.redirect(
-      homeUrl(req, { auth: "error", reason: "token_exchange" })
-    );
+    return home("auth=success");
+  } catch (error) {
+    console.error("[auth/callback]", error instanceof Error ? error.message : "failed");
+    return home("auth=error&reason=token_exchange");
   }
 }

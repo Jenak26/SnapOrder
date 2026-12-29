@@ -6,7 +6,15 @@ export interface SessionData {
   tokenExpiry?: number;
   pkceVerifier?: string;
   oauthState?: string;
+  oauthClientId?: string;
+  oauthRedirectUri?: string;
 }
+
+interface RefreshData {
+  refreshToken?: string;
+}
+
+const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
 const getSessionSecret = () => {
   const secret = process.env.SESSION_SECRET;
@@ -18,23 +26,25 @@ const getSessionSecret = () => {
   return secret;
 };
 
-export const sessionOptions = (): SessionOptions => ({
-  cookieName: "snaporder-session",
+const options = (cookieName: string): SessionOptions => ({
+  cookieName,
   password: getSessionSecret(),
+  ttl: THIRTY_DAYS,
   cookieOptions: {
     secure: process.env.NODE_ENV === "production",
     httpOnly: true,
     sameSite: "lax",
-    maxAge: 5 * 24 * 60 * 60,
   },
 });
 
-export async function getSession(
-  _req?: Request,
-  _res?: Response
-): Promise<IronSession<SessionData>> {
-  void _req;
-  void _res;
+export async function getSession(): Promise<IronSession<SessionData>> {
+  return getIronSession<SessionData>(await cookies(), options("snaporder-session"));
+}
 
-  return getIronSession<SessionData>(await cookies(), sessionOptions());
+/**
+ * The refresh token gets its own cookie: two JWTs sealed together can exceed the
+ * 4 KB browser limit for a single cookie.
+ */
+export async function getRefreshSession(): Promise<IronSession<RefreshData>> {
+  return getIronSession<RefreshData>(await cookies(), options("snaporder-refresh"));
 }

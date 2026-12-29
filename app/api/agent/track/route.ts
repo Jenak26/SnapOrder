@@ -1,54 +1,30 @@
-import { NextRequest } from "next/server";
-import { restaurantService } from "@/app/_services/restaurantService";
+import type { NextRequest } from "next/server";
 import { stageFor } from "@/app/_lib/mockMcp";
-
-const isMockMode =
-  process.env.NEXT_PUBLIC_MOCK_MODE === "true" ||
-  process.env.RESTAURANT_DATA_PROVIDER !== "swiggy";
+import { swiggyErrorResponse, withSwiggy } from "@/app/_lib/swiggy/client";
+import { isLiveMode } from "@/app/_lib/swiggy/config";
+import { trackOrder } from "@/app/_lib/swiggy/food";
 
 /**
- * First time each order was polled. Stages derive from elapsed time rather than
- * a poll counter, so the timeline is unaffected by poll interval, a refetch, or
- * a reload mid-demo.
+ * Demo only: first time each order was polled. Stages derive from elapsed time
+ * rather than a poll counter, so the timeline survives a refetch or reload.
  */
 const firstSeen = new Map<string, number>();
 
 export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const orderId = searchParams.get("orderId");
-
-    if (!orderId) {
-      return Response.json(
-        { success: false, error: "Missing orderId parameter" },
-        { status: 400 }
-      );
-    }
-
-    if (isMockMode) {
-      let startedAt = firstSeen.get(orderId);
-      if (!startedAt) {
-        startedAt = Date.now();
-        firstSeen.set(orderId, startedAt);
-      }
-
-      return Response.json({
-        success: true,
-        data: stageFor(Date.now() - startedAt),
-      });
-    }
-
-    const trackingData = await restaurantService.trackOrder(orderId);
-
-    return Response.json({ success: true, data: trackingData });
-  } catch (error: unknown) {
-    console.error("Tracking error:", error);
-    return Response.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Internal Server Error",
-      },
-      { status: 500 }
-    );
+  const orderId = req.nextUrl.searchParams.get("orderId");
+  if (!orderId) {
+    return Response.json({ success: false, error: "Missing orderId parameter" }, { status: 400 });
   }
+
+  if (isLiveMode()) {
+    try {
+      return Response.json(await withSwiggy((call) => trackOrder(call, orderId)));
+    } catch (error) {
+      return swiggyErrorResponse(error);
+    }
+  }
+
+  const startedAt = firstSeen.get(orderId) ?? Date.now();
+  firstSeen.set(orderId, startedAt);
+  return Response.json({ success: true, data: stageFor(Date.now() - startedAt) });
 }

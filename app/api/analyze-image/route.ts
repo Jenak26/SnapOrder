@@ -5,7 +5,8 @@ import type {
   AnalyzeError,
   MatchResult,
 } from "@/app/_lib/types";
-import { restaurantService } from "@/app/_services/restaurantService";
+import { generateRecommendations } from "@/app/_lib/mockRestaurants";
+import { isLiveMode } from "@/app/_lib/swiggy/config";
 import { GoogleGenAI } from "@google/genai";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -37,11 +38,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     const formData = await request.formData();
     const file = formData.get("image");
     
-    // Parse coordinates, default to Chennai if missing or invalid
-    const rawLat = formData.get("lat");
-    const rawLng = formData.get("lng");
-    const lat = Number(rawLat) || 13.0827;
-    const lng = Number(rawLng) || 80.2707;
 
     // ── Validation ───────────────────────────────────────
     if (!file || !(file instanceof File)) {
@@ -185,18 +181,23 @@ If the image does NOT contain food, return EXACTLY:
       search_query: String(aiResult.search_query ?? `${aiResult.dish_name} near me`),
     };
 
-    // Use the new MCP-compatible restaurant service layer with actual location
-    const rawResults = await restaurantService.searchRestaurants(analysis.dish_name, { lat, lng });
+    // Live results come from /api/search, once there's an address to search from.
+    if (isLiveMode()) {
+      return Response.json({ success: true, analysis, results: [] } satisfies AnalyzeResponse);
+    }
 
-    // Map service format to UI MatchResult format
-    const results: MatchResult[] = rawResults.map((r, i) => ({
-      name: r.menuPreview,     // We show the matched dish name in the UI as the primary title
+    const demoPrices: Record<string, number> = { "₹": 149, "₹₹": 349, "₹₹₹": 499 };
+    const results: MatchResult[] = generateRecommendations(
+      analysis.dish_name,
+      analysis.dish_name
+    ).map((r, i) => ({
+      name: r.popular,
       restaurant: r.name,
       distance: r.distance,
-      price: `₹${r.price}`,    // Add formatting
-      match: 95 - i * 5,       // UI expects a match percentage
+      price: `₹${demoPrices[r.priceRange] ?? 299}`,
+      match: 95 - i * 5,
       rating: r.rating,
-      deliveryTime: r.eta,
+      deliveryTime: r.deliveryTime,
       image: r.image,
     }));
 

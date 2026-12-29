@@ -13,6 +13,7 @@ import {
 import Image from "next/image";
 import type { MatchResult, AnalyzeImageResult, AnalyzeResult } from "@/app/_lib/types";
 import { useGeolocation } from "@/app/_hooks/useGeolocation";
+import AddressPicker from "./live/AddressPicker";
 import LocationBadge from "./LocationBadge";
 import SectionHead from "./SectionHead";
 
@@ -80,11 +81,12 @@ async function compressImage(file: File, maxWidth = 1600): Promise<File> {
 }
 
 interface Props {
+  live: boolean;
   onResults?: (results: MatchResult[]) => void;
   onAnalysis?: (analysis: AnalyzeImageResult) => void;
 }
 
-export default function UploadCard({ onResults, onAnalysis }: Props) {
+export default function UploadCard({ live, onResults, onAnalysis }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<UploadStatus>("idle");
@@ -92,7 +94,7 @@ export default function UploadCard({ onResults, onAnalysis }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
-  const { lat, lng, city, status: geoStatus, requestLocation } = useGeolocation();
+  const { city, status: geoStatus, requestLocation } = useGeolocation(!live);
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -219,8 +221,6 @@ export default function UploadCard({ onResults, onAnalysis }: Props) {
     try {
       const formData = new FormData();
       formData.append("image", target);
-      formData.append("lat", lat.toString());
-      formData.append("lng", lng.toString());
 
       const res = await fetch("/api/analyze-image", {
         method: "POST",
@@ -279,11 +279,13 @@ export default function UploadCard({ onResults, onAnalysis }: Props) {
             </>
           }
           aside={
-            <LocationBadge
-              status={geoStatus}
-              city={city}
-              onRequestRefresh={() => requestLocation(true)}
-            />
+            live ? undefined : (
+              <LocationBadge
+                status={geoStatus}
+                city={city}
+                onRequestRefresh={() => requestLocation(true)}
+              />
+            )
           }
         />
 
@@ -311,13 +313,19 @@ export default function UploadCard({ onResults, onAnalysis }: Props) {
             </p>
 
             {/* Mobile-only location badge; on desktop it rides the section rule. */}
-            <div className="mt-6 sm:hidden">
-              <LocationBadge
-                status={geoStatus}
-                city={city}
-                onRequestRefresh={() => requestLocation(true)}
-              />
-            </div>
+            {live ? (
+              <div className="mt-6">
+                <AddressPicker id="upload-address" />
+              </div>
+            ) : (
+              <div className="mt-6 sm:hidden">
+                <LocationBadge
+                  status={geoStatus}
+                  city={city}
+                  onRequestRefresh={() => requestLocation(true)}
+                />
+              </div>
+            )}
           </aside>
 
           {/* ── The sheet ───────────────────────────────────── */}
@@ -457,7 +465,7 @@ export default function UploadCard({ onResults, onAnalysis }: Props) {
                           clearAll();
                         }}
                         id="upload-clear"
-                        className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-card text-ink shadow-md transition-colors hover:bg-chilli hover:text-card"
+                        className="absolute right-3 top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-card text-ink shadow-md transition-colors hover:bg-chilli hover:text-card"
                         aria-label="Remove photo"
                       >
                         <X size={15} />

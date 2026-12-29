@@ -20,6 +20,8 @@ interface Props {
   onClose: () => void;
   dishAnalysis?: AnalyzeImageResult;
   onOrderPlaced?: (payload: OrderPlacedPayload) => void;
+  live: boolean;
+  onOpenCheckout: () => void;
 }
 
 const TOOL_DISPLAY_NAMES: Record<string, string> = {
@@ -31,6 +33,7 @@ const TOOL_DISPLAY_NAMES: Record<string, string> = {
   fetch_food_coupons: "Finding coupons",
   apply_food_coupon: "Applying discount",
   place_food_order: "Placing your order on Swiggy",
+  open_checkout: "Opening your cart to review",
   track_food_order: "Getting order status",
 };
 
@@ -116,12 +119,16 @@ export default function ChatPanel({
   onClose,
   dishAnalysis,
   onOrderPlaced,
+  live,
+  onOpenCheckout,
 }: Props) {
-  const { lat, lng } = useGeolocation();
+  const { lat, lng } = useGeolocation(!live);
   const { conversationHistory, activeTool, isStreaming, sendMessage } =
     useAgentChat({
       dishAnalysis,
       onOrderPlaced,
+      live,
+      onOpenCheckout,
       lat,
       lng,
     });
@@ -203,8 +210,8 @@ export default function ChatPanel({
                 <span className="display-em">hungry for?</span>
               </h2>
               <p className="mt-4 max-w-[30ch] text-[14px] leading-relaxed text-ink-2">
-                It can search kitchens, read menus, apply coupons and place the
-                order, and it shows you every call it makes.
+                It can search kitchens, read menus and apply coupons, and it shows
+                you every call it makes.
               </p>
 
               <ul className="mt-8 border-t border-rule">
