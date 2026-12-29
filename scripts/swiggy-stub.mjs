@@ -94,7 +94,7 @@ export function startStub(port = 4010) {
     flush_food_cart: () => ((s.cart = null), { success: true, message: "Cart cleared" }),
     get_food_cart: (a) => (a.addressId ? cartPayload(a.addressId) : refuse("Missing addressId")),
     fetch_food_coupons: () => ({ coupon_sections: [{ coupons: [{ id: "STUB50", title: "₹50 off", applicable: true }, { id: "NOPE", applicable: false }] }] }),
-    apply_food_coupon: (a) => { a.couponCode === "STUB50" || refuse("Invalid coupon"); s.cart.coupon = a.couponCode; return cartPayload(a.addressId); },
+    apply_food_coupon: (a) => { if (a.couponCode !== "STUB50") refuse("Invalid coupon"); s.cart.coupon = a.couponCode; return cartPayload(a.addressId); },
     get_food_orders: () => ({ orders: s.orders }),
     place_food_order: (a) => {
       s.placeCalls++;

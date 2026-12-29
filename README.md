@@ -125,6 +125,8 @@ This starts demo mode.
 
 Set `RESTAURANT_DATA_PROVIDER=swiggy` and rebuild: the home page is static, so the mode is fixed at build time. No Swiggy client ID or secret is needed, because the app registers itself with Swiggy at login. **Orders placed in live mode are real.**
 
+To try live mode locally with a real Swiggy login, set `RESTAURANT_DATA_PROVIDER=swiggy` in `.env.local`, run `npm run dev`, and open `http://localhost:3000`. Use that exact host and port, because the callback must match a whitelisted URI. Confirming an order on the default server places a real order.
+
 ### Testing Without Swiggy
 
 `npm run stub` starts a local stand-in for Swiggy on port 4010. Point the app at it with `SWIGGY_BASE_URL=http://localhost:4010`.
