@@ -83,6 +83,14 @@ function log(entry: Json) {
   console.log(JSON.stringify({ ts: new Date().toISOString(), event: "mcp_tool_call", ...entry }));
 }
 
+/** A gateway in front of Swiggy can answer with a web page instead of JSON. */
+const plainText = (message: string) =>
+  message
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export type CallTool = (
@@ -103,6 +111,7 @@ const CALL_TIMEOUT_MS = 20_000;
 async function connect(token: string): Promise<SwiggyConnection> {
   let lastStatus: number | undefined;
   let retryAfterMs: number | undefined;
+  let requestIds: Json = {};
 
   const client = new Client({ name: "snaporder", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(`${swiggyBaseUrl()}/food`), {
@@ -118,6 +127,11 @@ async function connect(token: string): Promise<SwiggyConnection> {
       const response = await fetch(url, init);
       if ((init?.method ?? "GET").toUpperCase() === "POST") {
         lastStatus = response.status;
+        requestIds = Object.fromEntries(
+          ["x-amz-cf-id", "x-request-id", "cf-ray", "server"]
+            .map((name) => [name, response.headers.get(name)])
+            .filter(([, value]) => value)
+        );
         const seconds = Number(response.headers.get("Retry-After"));
         retryAfterMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
       }
@@ -145,6 +159,13 @@ async function connect(token: string): Promise<SwiggyConnection> {
         retryAfterMs ?? 30_000
       );
     }
+    if (lastStatus === 403) {
+      return new SwiggyError(
+        "Swiggy isn't accepting requests from SnapOrder right now. Please try again later.",
+        "rejected",
+        correlationId
+      );
+    }
     if ((lastStatus && lastStatus >= 400 && lastStatus < 500) || code === -32602 || code === -32601) {
       return new SwiggyError("Swiggy rejected that request.", "rejected", correlationId);
     }
@@ -155,7 +176,22 @@ async function connect(token: string): Promise<SwiggyConnection> {
     await client.connect(transport, { timeout: CALL_TIMEOUT_MS });
   } catch (error) {
     await client.close().catch(() => undefined);
-    throw classify(error, "");
+    const failure = classify(error, "");
+    // Nothing personal has been sent yet, so Swiggy's own reason is safe to log.
+    console.error(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        event: "mcp_connect_failed",
+        kind: failure.kind,
+        http_status: lastStatus,
+        // Swiggy support can look a blocked request up by these.
+        request_ids: requestIds,
+        reason: plainText(error instanceof Error ? error.message : "")
+          .replaceAll(token, "[token]")
+          .slice(0, 300),
+      })
+    );
+    throw failure;
   }
 
   const call: CallTool = async (name, args = {}, { retry = true } = {}) => {
