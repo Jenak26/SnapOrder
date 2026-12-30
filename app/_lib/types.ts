@@ -21,6 +21,7 @@ export interface MatchResult {
 export interface AnalyzeResponse {
   success: true;
   analysis: AnalyzeImageResult;
+  /** Demo mode only. */
   results: MatchResult[];
 }
 
@@ -30,42 +31,3 @@ export interface AnalyzeError {
 }
 
 export type AnalyzeResult = AnalyzeResponse | AnalyzeError;
-
-// ── MCP Provider Resilience Types ─────────────────────────
-export interface CartSwitchWarning {
-  willClearCart: boolean;
-  currentRestaurantName?: string;
-  currentItemCount?: number;
-  currentTotal?: number;
-}
-
-export interface PlaceOrderResult {
-  orderId: string;
-  estimatedDelivery: string;
-  status: string;
-  total?: number;
-}
-
-export class SwiggyMCPError extends Error {
-  code: string;
-  retryable: boolean;
-  sessionId: string;
-
-  constructor(message: string, code: string, retryable: boolean, sessionId: string) {
-    super(message);
-    this.name = "SwiggyMCPError";
-    this.code = code;
-    this.retryable = retryable;
-    this.sessionId = sessionId;
-  }
-}
-
-export interface ToolCallLog {
-  ts: string;
-  event: "mcp_tool_call";
-  tool: string;
-  durationMs: number;
-  status: "ok" | "error";
-  errorCode?: string;
-  sessionId: string;
-}

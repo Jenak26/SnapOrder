@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { Check, X, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
-import { getLastSessionId } from "@/app/_lib/swiggySessionId";
 import { DOCK } from "@/app/_hooks/useDockHeight";
 import SwiggyAttribution from "./SwiggyAttribution";
 
@@ -83,7 +82,6 @@ export default function OrderTracker({
         body: JSON.stringify({
           errorMessage: "User-reported order issue",
           correlationId: orderId,
-          sessionId: getLastSessionId(),
           context: "order_tracker",
         }),
       });

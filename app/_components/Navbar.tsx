@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Menu, X, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/app/_lib/cartStore";
 import SwiggyConnectButton from "./SwiggyConnectButton";
+import { useLiveStore } from "@/app/_lib/liveStore";
 import Wordmark from "./Wordmark";
 
 const subscribeHydration = () => () => {};
@@ -14,12 +15,14 @@ const navLinks = [
   { label: "How it works", href: "#method" },
 ];
 
-export default function Navbar() {
+export default function Navbar({ live }: { live: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const mounted = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const itemCount = useCartStore((s) => s.itemCount);
   const toggleSidebar = useCartStore((s) => s.toggleSidebar);
-  const count = mounted ? itemCount() : 0;
+  const liveCount = useLiveStore((s) => s.cart?.itemCount ?? 0);
+  const openLiveCart = useLiveStore((s) => s.setCartOpen);
+  const count = live ? liveCount : mounted ? itemCount() : 0;
 
 
 
@@ -53,11 +56,11 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <div className="hidden xl:block"><SwiggyConnectButton /></div>
+          {live && <div className="hidden xl:block"><SwiggyConnectButton /></div>}
 
           <button
             id="navbar-cart"
-            onClick={toggleSidebar}
+            onClick={() => (live ? openLiveCart(true) : toggleSidebar())}
             className="relative flex h-10 items-center gap-2 rounded-full border border-rule px-3.5 text-ink transition-colors hover:border-ink hover:bg-card"
             aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`}
           >
@@ -97,7 +100,7 @@ export default function Navbar() {
         }`}
       >
         <div className="px-5 py-3">
-          <SwiggyConnectButton />
+          {live && <SwiggyConnectButton />}
           {navLinks.map((link, i) => (
             <a
               key={link.href}

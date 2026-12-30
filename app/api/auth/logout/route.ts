@@ -1,9 +1,7 @@
-import { getSession } from "@/app/_lib/session";
 import type { NextRequest } from "next/server";
+import { logout } from "@/app/_lib/swiggy/auth";
 
 export async function GET(req: NextRequest) {
-  const session = await getSession();
-  session.destroy();
-
+  await logout();
   return Response.redirect(new URL("/", req.url));
 }

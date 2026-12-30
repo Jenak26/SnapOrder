@@ -2,11 +2,10 @@
 
 import { useCartStore } from "@/app/_lib/cartStore";
 import { Minus, Plus, ChevronUp, ArrowRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useDockHeight, DOCK } from "@/app/_hooks/useDockHeight";
 
 export default function StickyCart() {
-  const [mounted, setMounted] = useState(false);
   const items = useCartStore((s) => s.items);
   const incrementItem = useCartStore((s) => s.incrementItem);
   const decrementItem = useCartStore((s) => s.decrementItem);
@@ -17,13 +16,9 @@ export default function StickyCart() {
   const [expanded, setExpanded] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const count = mounted ? itemCount() : 0;
+  const count = itemCount();
   const { grandTotal } = totals();
-  const visible = mounted && count > 0;
+  const visible = count > 0;
 
   // Publish height so the agent button clears the bill instead of sitting on it.
   useDockHeight(ref, "--dock-cart", visible);

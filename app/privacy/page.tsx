@@ -15,11 +15,19 @@ const sections = [
       },
       {
         k: "Location",
-        v: "Coordinates are held for the length of your session to find nearby kitchens. They are not persisted on any SnapOrder server.",
+        v: "When you order through Swiggy, we use the delivery address you pick from your Swiggy account and never ask for your device location. In the demo, your coordinates are sent to OpenStreetMap to look up your city and to Gemini when you use the ordering agent. SnapOrder does not store them.",
       },
       {
         k: "Cart contents",
-        v: "Kept in your own browser's localStorage so your bill survives a refresh. It never leaves the device except as part of an order you place.",
+        v: "Your live cart is kept by Swiggy in your Swiggy account. The demo cart stays in your browser's localStorage.",
+      },
+      {
+        k: "The ordering agent",
+        v: "Your messages, along with the restaurants, menu items, cart and order status needed to answer them, are processed by Google Gemini. Your saved addresses and phone number are not sent to it.",
+      },
+      {
+        k: "Swiggy login",
+        v: "Your Swiggy session is kept in encrypted cookies on your device for up to 30 days, or until you disconnect.",
       },
     ],
   },
@@ -68,7 +76,7 @@ export default function PrivacyPage() {
             <span className="display-em">Almost nothing.</span>
           </h1>
           <p className="mono mt-6 text-[11px] text-ink-3">
-            LAST UPDATED: APRIL 2026
+            LAST UPDATED: DECEMBER 2026
           </p>
         </header>
 

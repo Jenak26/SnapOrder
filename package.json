@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "stub": "node scripts/swiggy-stub.mjs",
+    "test:live": "node scripts/live-e2e.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.50.1",

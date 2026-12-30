@@ -11,71 +11,65 @@ Snap a photo of any dish. Find and order it on Swiggy in seconds.
 
 - 🚀 Live app → https://snap-order-six.vercel.app/
 
-The demo shows the complete flow from photo upload to order tracking: Gemini identifies the dish, Swiggy Food MCP finds matching restaurants, and the user adds a dish to cart. The agent can discover and apply coupons before order placement. After checkout, SnapOrder tracks the live order status in a four-stage timeline.
+SnapOrder runs in one of two modes, fixed when the app is built:
+
+- **Demo mode** (default): sample restaurants, a local cart and a simulated checkout. Nothing is ordered. Photo recognition and the chat agent still use Gemini.
+- **Live mode**: real restaurants, menus, cart, orders and tracking through each visitor's own Swiggy account.
 
 ## How It Works
 
 ```text
 Browser (Next.js on Vercel)
-  ├── Image upload → POST /api/analyze-image
-  │     ├── Gemini 2.5 Flash (vision) → dish identification
-  │     └── Swiggy Food MCP → search_restaurants → restaurant cards
-  │
-  ├── Chat panel → POST /api/agent/chat (SSE stream)
-  │     └── Gemini 2.5 Flash (tool-use agent loop)
-  │           ├── get_addresses
-  │           ├── search_restaurants / search_menu
-  │           ├── update_food_cart → get_food_cart
-  │           ├── fetch_food_coupons → apply_food_coupon
-  │           ├── place_food_order (idempotency guarded)
-  │           └── track_food_order
-  │
-  ├── Checkout → POST /api/checkout
-  │     └── placeOrderSafe() → get_food_cart → place_food_order
-  │
-  └── OAuth → GET /api/auth/login → /api/auth/callback
-        └── Swiggy OAuth 2.1 PKCE → iron-session token storage
+  ├── Photo       → POST /api/analyze-image → Gemini 2.5 Flash names the dish
+  ├── Results     → GET  /api/search        → search_restaurants
+  ├── Menu        → GET  /api/menu          → get_restaurant_menu / search_menu
+  ├── Cart        → GET, POST /api/cart     → get_food_cart / update_food_cart
+  ├── Checkout    → POST /api/checkout      → get_food_cart → place_food_order (once)
+  ├── Tracking    → GET  /api/agent/track   → track_food_order
+  ├── Chat (SSE)  → POST /api/agent/chat    → Gemini tool-use loop
+  └── Login       → /api/auth/login → Swiggy OAuth 2.1 PKCE → /api/auth/callback
 ```
+
+The Swiggy tools above apply to live mode. In demo mode the results come from sample data in the app.
 
 ## Features
 
-- ✅ Vision-based dish identification (Gemini 2.5 Flash)
-- ✅ Geolocation-aware restaurant search via Swiggy Food MCP
-- ✅ Real menu browsing (search_menu MCP tool)
-- ✅ Cart management with GST + delivery fee calculation
-- ✅ Coupon discovery and application (fetch_food_coupons + apply_food_coupon)
-- ✅ Order placement with idempotency guards (check-then-retry pattern)
-- ✅ Live order tracking with animated 4-stage timeline (SWR polling)
-- ✅ Conversational AI agent with SSE streaming tool-call visibility
-- ✅ Restaurant switch detection with cart safety warning
-- ✅ Swiggy OAuth 2.1 PKCE authentication
-- ✅ Exponential backoff + 30s retry budget on all MCP calls
-- ✅ Session ID observability logging on every tool call
-- ✅ Error reporting via report_error MCP tool
-- ✅ Swiggy brand attribution (compliant with Builders Club guidelines)
-- ✅ Data privacy notice + /privacy page
-- ✅ Global error boundary with correlation IDs
-- ✅ Mobile camera + drag/drop upload with client-side WebP compression
-- ✅ Demo mode (5 food scenarios, bypasses API for presentations)
-- 🚧 Address manager UI
-- 📋 Payment gateway (Stripe/Razorpay)
-- 📋 Order history + reorder
-- 📋 Push notifications
+- Dish identification from a photo (Gemini 2.5 Flash), with client-side WebP compression
+- Search, menus and item options for the delivery address picked from the user's Swiggy account
+- The user's real Swiggy cart, with a warning before another restaurant's items are cleared
+- Chat agent with visible tool calls. In live mode it can search, edit the cart and apply coupons, but it cannot place an order: it opens the cart and the user taps the button
+- Order tracking using Swiggy's own status wording
+- Demo mode for presentations and development
+
+### Ordering safeguards (live mode)
+
+- Checkout accepts only the exact cart and address the user confirmed. If a price changes, they confirm again.
+- `place_food_order` is sent once and never retried, because Swiggy does not de-duplicate orders. If the reply is lost, SnapOrder looks for the new order, and otherwise says the outcome is unknown.
+- Other calls retry on temporary failures, within a 30 second budget.
+- Pay on delivery only, with a ₹1000 limit per order.
+
+### Not built yet
+
+UPI payment, required add-ons (users are sent to the Swiggy app), adding addresses, order history, push notifications.
 
 ## Swiggy MCP Tools Used
 
-| Tool | Stage | What SnapOrder Uses It For |
-| --- | --- | --- |
-| get_addresses | Auth & Search | Fetch user's saved delivery addresses before every restaurant search |
-| search_restaurants | Discovery | Find restaurants near user's location matching detected cuisine |
-| search_menu | Discovery | Search for the identified dish across restaurant menus |
-| update_food_cart | Cart | Add items selected from MenuDrawer or via chat agent |
-| get_food_cart | Cart & Checkout | Verify cart state before order placement (mandatory refresh pattern) |
-| fetch_food_coupons | Cart | Retrieve available discount codes for the current restaurant |
-| apply_food_coupon | Cart | Apply selected coupon and update displayed total |
-| place_food_order | Checkout | Place the confirmed order with idempotency guard |
-| track_food_order | Post-order | Poll order status for the 4-stage tracking timeline |
-| report_error | Reliability | Log user-reported issues from OrderTracker and error boundary |
+| Tool | What SnapOrder uses it for |
+| --- | --- |
+| get_addresses | Saved delivery addresses |
+| search_restaurants | Open restaurants and dishes for an address |
+| get_restaurant_menu | Browsing a full menu |
+| search_menu | Finding a dish and its options |
+| get_food_cart | Reading the cart, and re-checking it before an order |
+| update_food_cart | Changing the cart |
+| flush_food_cart | Emptying the cart |
+| fetch_food_coupons | Coupons for the cart (chat agent) |
+| apply_food_coupon | Applying a coupon (chat agent) |
+| get_payment_options | Checking pay on delivery is offered |
+| place_food_order | Placing the confirmed order |
+| get_food_orders | Finding an order whose reply was lost |
+| track_food_order | Order status |
+| report_error | Sending a user-reported problem to Swiggy |
 
 ## Tech Stack
 
@@ -83,51 +77,66 @@ Browser (Next.js on Vercel)
 | --- | --- | --- |
 | Frontend | Next.js 16 (App Router) | File-based routing, API routes, SSE streaming |
 | Language | TypeScript (strict) | End-to-end type safety |
-| Styling | Tailwind CSS v4 | Dark glassmorphism theme, mobile-first |
+| Styling | Tailwind CSS v4 | Paper-and-ink "kitchen ticket" theme, mobile-first |
 | AI: Vision | Gemini 2.5 Flash | Dish identification from user photo |
 | AI: Agent | Gemini 2.5 Flash (tool-use) | Orchestrates MCP tool calls in agentic loop |
 | MCP Client | @modelcontextprotocol/sdk | StreamableHTTPClientTransport to Swiggy |
-| State | Zustand + persist | Cart, order, and session state with localStorage |
-| Polling | SWR | Background order tracking with 20s revalidation interval |
-| Auth | OAuth 2.1 PKCE + iron-session | Swiggy token acquisition and secure storage |
+| State | Zustand | Demo cart and active order in localStorage; the live cart stays with Swiggy |
+| Polling | SWR | Background order tracking |
+| Auth | OAuth 2.1 PKCE + iron-session | Swiggy login, with tokens in encrypted cookies |
 | Hosting | Vercel | Serverless deployment, auto HTTPS, preview URLs |
 
 ## Setup
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.9+
 - Gemini API key (free at aistudio.google.com)
-- Swiggy MCP credentials (apply at mcp.swiggy.com/builders)
+- For live mode: a redirect URI whitelisted by Swiggy (apply at mcp.swiggy.com/builders)
 
 ### Quick Start
 
 ```bash
-git clone https://github.com/jenak26/SnapOrder && cd snaporder
+git clone https://github.com/jenak26/SnapOrder && cd SnapOrder
 npm install
 cp .env.example .env.local
 ```
 
-Fill in your `GEMINI_API_KEY` in `.env.local`, then:
+Fill in `GEMINI_API_KEY` and `SESSION_SECRET` in `.env.local`, then:
 
 ```bash
 npm run dev
 ```
+
+This starts demo mode.
 
 ### Environment Variables
 
 | Variable | Description | Required |
 | --- | --- | --- |
 | GEMINI_API_KEY | Google AI Studio key | Yes |
-| SWIGGY_CLIENT_ID | From Swiggy Builders Club | Yes (live mode) |
-| SWIGGY_CLIENT_SECRET | From Swiggy Builders Club | Yes (live mode) |
-| SWIGGY_REDIRECT_URI | OAuth callback URL | Yes (live mode) |
-| SESSION_SECRET | 32+ char random string | Yes |
-| NEXT_PUBLIC_MOCK_MODE | "true" for demo mode | Optional |
+| SESSION_SECRET | Random string of 32+ characters | Yes |
+| RESTAURANT_DATA_PROVIDER | `swiggy` turns on live mode | Live mode |
+| SWIGGY_REDIRECT_URI | OAuth callback. Must match the URI Swiggy whitelisted exactly. Defaults to `<site>/api/auth/callback` | Live mode |
+| SWIGGY_BASE_URL | Swiggy staging or the local stand-in, for testing | No |
+| NEXT_PUBLIC_MOCK_MODE | `true` forces demo mode | No |
 
-### Mock Mode
+### Live Mode
 
-`NEXT_PUBLIC_MOCK_MODE=true` runs the full SnapOrder UX with realistic mock data, with no Swiggy credentials required. All 10 MCP tools have mock handlers that mirror real response shapes. This is ideal for development, demos, and review environments where live credentials are not available.
+Set `RESTAURANT_DATA_PROVIDER=swiggy` and rebuild: the home page is static, so the mode is fixed at build time. No Swiggy client ID or secret is needed, because the app registers itself with Swiggy at login. **Orders placed in live mode are real.**
+
+To try live mode locally with a real Swiggy login, set `RESTAURANT_DATA_PROVIDER=swiggy` in `.env.local`, run `npm run dev`, and open `http://localhost:3000`. Use that exact host and port, because the callback must match a whitelisted URI. Confirming an order on the default server places a real order.
+
+### Testing Without Swiggy
+
+`npm run stub` starts a local stand-in for Swiggy on port 4010. Point the app at it with `SWIGGY_BASE_URL=http://localhost:4010`.
+
+`npm run test:live` runs the live API flow end to end against its own stand-in. It needs a build first and places no real orders:
+
+```bash
+npm run build
+npm run test:live
+```
 
 ## Architecture Decisions
 
@@ -137,11 +146,11 @@ npm run dev
 
 - MCP was chosen over direct REST because it aligns with Swiggy's agent-native design intent. Tool declarations are reusable across both the chat agent and direct API routes, and the architecture remains future-proof as Swiggy adds more MCP servers.
 
-- Zustand was chosen over Context or Redux because it has near-zero boilerplate. Its built-in localStorage persist middleware handles cart and order recovery across page refreshes, while `syncFromAgent()` keeps the UI cart aligned with MCP cart state.
+- Swiggy holds the only copy of the live cart. SnapOrder re-reads it after every change instead of keeping its own totals, so edits made in the Swiggy app are picked up.
 
 ## Compliance
 
-- Data handling: user photos are processed server-side by Gemini and never stored. Location coordinates are session-only and never persisted server-side.
+- Data handling: user photos are processed server-side by Gemini and never stored. Live mode uses the chosen Swiggy address, never device location. Demo coordinates are sent to OpenStreetMap and Gemini and are not stored by SnapOrder.
 - Attribution: Swiggy branding is visible in restaurant cards, cart, chat panel, and order tracker per Builders Club guidelines.
 - Privacy: full data handling declaration at `/privacy`. Governed by Swiggy's platform terms for transaction data.
 

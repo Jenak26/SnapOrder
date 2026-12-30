@@ -25,8 +25,9 @@ const formatExpiry = (minutes: number | null) => {
 const reasonLabel = (reason: string | null) => {
   if (reason === "state_mismatch") return "Security check failed. Please try again.";
   if (reason === "token_exchange") return "Swiggy token exchange failed. Please try again.";
-  if (reason === "missing_oauth_config") return "Swiggy OAuth is not configured.";
-  return reason || "Unable to connect Swiggy.";
+  if (reason === "denied") return "Swiggy login was cancelled.";
+  if (reason === "login_unavailable") return "Swiggy login is unavailable right now. Please try again.";
+  return "Unable to connect Swiggy.";
 };
 
 export default function SwiggyConnectButton() {
@@ -135,7 +136,7 @@ export default function SwiggyConnectButton() {
           </div>
           <a
             href="/api/auth/logout"
-            className="absolute right-0 top-12 hidden items-center gap-2 whitespace-nowrap border border-rule bg-card px-3 py-2 text-[12px] font-semibold text-ink shadow-[0_12px_30px_-12px_rgba(22,18,14,0.5)] transition-colors hover:text-danger group-hover:flex group-focus-within:flex"
+            className="mt-2 xl:absolute xl:right-0 xl:top-12 xl:mt-0 flex h-11 items-center gap-2 whitespace-nowrap border xl:hidden border-rule bg-card px-3 py-2 text-[12px] font-semibold text-ink shadow-[0_12px_30px_-12px_rgba(22,18,14,0.5)] transition-colors hover:text-danger xl:group-hover:flex xl:group-focus-within:flex"
           >
             <LogOut size={12} />
             Disconnect

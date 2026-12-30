@@ -20,7 +20,8 @@ const FALLBACK_LOCATION: GeolocationData = {
 
 const CACHE_KEY = "snaporder_geolocation";
 
-export function useGeolocation() {
+/** Pass `false` when a saved delivery address is used instead of the device location. */
+export function useGeolocation(enabled = true) {
   const [location, setLocation] = useState<GeolocationData>({
     lat: FALLBACK_LOCATION.lat,
     lng: FALLBACK_LOCATION.lng,
@@ -91,8 +92,10 @@ export function useGeolocation() {
 
   // Request on mount
   useEffect(() => {
-    requestLocation();
-  }, [requestLocation]);
+    if (!enabled) return;
+    const timer = window.setTimeout(() => void requestLocation(), 0);
+    return () => window.clearTimeout(timer);
+  }, [enabled, requestLocation]);
 
   return { ...location, requestLocation };
 }

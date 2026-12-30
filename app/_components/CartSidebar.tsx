@@ -225,7 +225,7 @@ export default function CartSidebar() {
                 <div className="flex items-baseline justify-between">
                   <dt className="label label-ink">Total</dt>
                   <dd className="numeral text-[30px] leading-none text-ink">
-                    ₹{grandTotal}
+                    <span className="mr-1">₹</span>{grandTotal}
                   </dd>
                 </div>
               </div>
