@@ -90,7 +90,7 @@ export default function HomeClient({ live }: { live: boolean }) {
           <CartSidebar />
         </>
       )}
-      <PrivacyNotice />
+      <PrivacyNotice live={live} />
 
       {/* AI Chat Agent */}
       <ChatToggleButton 

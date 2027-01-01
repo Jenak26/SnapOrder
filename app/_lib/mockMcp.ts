@@ -10,9 +10,9 @@
  *  2. **Statefulness**: the cart accumulates across tool calls, so `get_food_cart`
  *     returns what `update_food_cart` actually put there.
  *
- * The cart lives in module memory, which is safe only because the demo is recorded
- * against `next dev` (a single process). On serverless this must move to a
- * client-round-tripped payload.
+ * Nothing is kept on the server. The browser sends its cart and last search with
+ * each message and gets the updated state back, so visitors never share a cart
+ * and it does not matter which serverless instance answers.
  */
 
 import {
@@ -29,6 +29,8 @@ export interface MockCartItem {
   name: string;
   price: number;
   quantity: number;
+  /** Set when the visitor added it from the page. */
+  restaurant?: string;
 }
 
 export interface MockCart {
@@ -40,14 +42,13 @@ export interface MockCart {
   appliedCoupon: string | null;
 }
 
-interface MockSession {
+export interface DemoSession {
   cart: MockCart | null;
-  /** Restaurants surfaced by the last search, so later tools can resolve IDs. */
-  restaurants: Restaurant[];
   dish: string;
   cuisine: string;
-  orderPlacedAt: number | null;
-  orderId: string | null;
+  /** Last search, from which the restaurant list is rebuilt. */
+  search: { query: string; cuisine: string } | null;
+  order: { id: string; placedAt: number } | null;
 }
 
 type ToolResult =
@@ -56,27 +57,50 @@ type ToolResult =
 
 // ── Session state ────────────────────────────────────────
 
-const sessions = new Map<string, MockSession>();
+const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 200) : "");
+const amount = (value: unknown) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const record = (value: unknown) =>
+  (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
 
-function getSession(sessionId: string): MockSession {
-  let session = sessions.get(sessionId);
-  if (!session) {
-    session = {
-      cart: null,
-      restaurants: [],
-      dish: "",
-      cuisine: "",
-      orderPlacedAt: null,
-      orderId: null,
-    };
-    sessions.set(sessionId, session);
-  }
-  return session;
-}
+/** Rebuilds the demo state the browser sent, ignoring anything malformed. */
+export function readDemoSession(input: unknown): DemoSession {
+  const raw = record(input);
+  const cart = record(raw.cart);
+  const search = record(raw.search);
+  const order = record(raw.order);
+  const items = (Array.isArray(cart.items) ? cart.items : [])
+    .slice(0, 50)
+    .map(record)
+    .map((i) => ({
+      id: text(i.id),
+      name: text(i.name),
+      price: amount(i.price),
+      quantity: amount(i.quantity),
+      restaurant: text(i.restaurant) || undefined,
+    }))
+    .filter((i) => i.name && i.quantity > 0);
 
-/** Read-only accessor used by the tracking route. */
-export function peekSession(sessionId: string): MockSession | undefined {
-  return sessions.get(sessionId);
+  return {
+    cart: items.length
+      ? recalc({
+          restaurantId: slugify(text(cart.restaurantId)),
+          restaurantName: text(cart.restaurantName),
+          items,
+          subtotal: 0,
+          discount: amount(cart.discount),
+          appliedCoupon: text(cart.appliedCoupon) || null,
+        })
+      : null,
+    dish: text(raw.dish),
+    cuisine: text(raw.cuisine),
+    search: text(search.query)
+      ? { query: text(search.query), cuisine: text(search.cuisine) }
+      : null,
+    order: text(order.id) ? { id: text(order.id), placedAt: amount(order.placedAt) } : null,
+  };
 }
 
 // ── Helpers ──────────────────────────────────────────────
@@ -93,10 +117,10 @@ function withId(restaurant: Restaurant): Restaurant {
   return { ...restaurant, id: restaurant.id || slugify(restaurant.name) };
 }
 
-function findRestaurant(session: MockSession, restaurantId: string) {
-  if (!restaurantId) return undefined;
+function findRestaurant(session: DemoSession, restaurantId: string) {
+  if (!restaurantId || !session.search) return undefined;
   const wanted = slugify(restaurantId);
-  return session.restaurants.find(
+  return generateRecommendations(session.search.query, session.search.cuisine).map(withId).find(
     (r) => r.id === restaurantId || slugify(r.name) === wanted || r.name === restaurantId
   );
 }
@@ -145,14 +169,14 @@ function getAddresses(): ToolResult {
 }
 
 function searchRestaurants(
-  session: MockSession,
+  session: DemoSession,
   args: { query?: string; cuisine?: string }
 ): ToolResult {
   const query = String(args.query || session.dish || "food").trim();
   const cuisine = String(args.cuisine || session.cuisine || query);
 
   const restaurants = generateRecommendations(query, cuisine).map(withId);
-  session.restaurants = restaurants;
+  session.search = { query, cuisine };
 
   return ok({
     query,
@@ -172,7 +196,7 @@ function searchRestaurants(
 }
 
 function searchMenu(
-  session: MockSession,
+  session: DemoSession,
   args: { restaurantId?: string; query?: string }
 ): ToolResult {
   const restaurant = findRestaurant(session, String(args.restaurantId || ""));
@@ -203,7 +227,7 @@ function searchMenu(
 }
 
 function updateFoodCart(
-  session: MockSession,
+  session: DemoSession,
   args: { restaurantId?: string; itemId?: string; quantity?: number }
 ): ToolResult {
   const restaurant = findRestaurant(session, String(args.restaurantId || ""));
@@ -226,13 +250,15 @@ function updateFoodCart(
   }
 
   // Swiggy carts hold one restaurant at a time; switching starts a fresh cart.
-  if (session.cart && session.cart.restaurantId !== restaurant.id) {
+  let clearedCartFrom: string | undefined;
+  if (session.cart && session.cart.restaurantId !== slugify(restaurant.id!)) {
+    clearedCartFrom = session.cart.restaurantName;
     session.cart = null;
   }
 
   if (!session.cart) {
     session.cart = {
-      restaurantId: restaurant.id!,
+      restaurantId: slugify(restaurant.id!),
       restaurantName: restaurant.name,
       items: [],
       subtotal: 0,
@@ -243,12 +269,14 @@ function updateFoodCart(
 
   const cart = session.cart;
   const quantity = Number(args.quantity ?? 1);
-  const existing = cart.items.find((i) => i.id === item.itemId);
+  const existing = cart.items.find(
+    (i) => i.id === item.itemId || i.name === item.name
+  );
 
   if (existing) {
     existing.quantity = quantity;
     if (existing.quantity <= 0) {
-      cart.items = cart.items.filter((i) => i.id !== item.itemId);
+      cart.items = cart.items.filter((i) => i !== existing);
     }
   } else if (quantity > 0) {
     cart.items.push({
@@ -259,10 +287,10 @@ function updateFoodCart(
     });
   }
 
-  return ok({ ...recalc(cart) });
+  return ok({ ...recalc(cart), ...(clearedCartFrom && { clearedCartFrom }) });
 }
 
-function getFoodCart(session: MockSession): ToolResult {
+function getFoodCart(session: DemoSession): ToolResult {
   if (!session.cart || session.cart.items.length === 0) {
     return ok({
       restaurantId: "",
@@ -276,7 +304,7 @@ function getFoodCart(session: MockSession): ToolResult {
   return ok({ ...recalc(session.cart) });
 }
 
-function fetchFoodCoupons(session: MockSession): ToolResult {
+function fetchFoodCoupons(session: DemoSession): ToolResult {
   const subtotal = session.cart?.subtotal ?? 0;
 
   return ok({
@@ -300,7 +328,7 @@ function fetchFoodCoupons(session: MockSession): ToolResult {
   });
 }
 
-function applyFoodCoupon(session: MockSession, args: { code?: string }): ToolResult {
+function applyFoodCoupon(session: DemoSession, args: { code?: string }): ToolResult {
   const cart = session.cart;
   if (!cart || cart.items.length === 0) {
     return fail("Cart is empty. Add an item before applying a coupon.");
@@ -327,15 +355,14 @@ function applyFoodCoupon(session: MockSession, args: { code?: string }): ToolRes
   });
 }
 
-function placeFoodOrder(session: MockSession): ToolResult {
+function placeFoodOrder(session: DemoSession): ToolResult {
   const cart = session.cart;
   if (!cart || cart.items.length === 0) {
     return fail("Cart is empty. Add an item before placing the order.");
   }
 
   const orderId = `SNP${Date.now().toString().slice(-8)}`;
-  session.orderId = orderId;
-  session.orderPlacedAt = Date.now();
+  session.order = { id: orderId, placedAt: Date.now() };
 
   const total = Math.max(0, cart.subtotal - cart.discount);
   const placed = {
@@ -355,9 +382,9 @@ function placeFoodOrder(session: MockSession): ToolResult {
   return ok(placed);
 }
 
-function trackFoodOrder(session: MockSession, args: { orderId?: string }): ToolResult {
-  const orderId = String(args.orderId || session.orderId || "");
-  const placedAt = session.orderPlacedAt ?? Date.now();
+function trackFoodOrder(session: DemoSession, args: { orderId?: string }): ToolResult {
+  const orderId = String(args.orderId || session.order?.id || "");
+  const placedAt = session.order?.placedAt ?? Date.now();
   return ok({ orderId, ...stageFor(Date.now() - placedAt) });
 }
 
@@ -393,7 +420,7 @@ export function stageFor(elapsedMs: number) {
 // ── Dispatch ─────────────────────────────────────────────
 
 export interface MockToolContext {
-  sessionId: string;
+  session: DemoSession;
   dish?: string;
   cuisine?: string;
 }
@@ -403,7 +430,7 @@ export async function callMockTool(
   args: Record<string, unknown>,
   context: MockToolContext
 ): Promise<ToolResult> {
-  const session = getSession(context.sessionId);
+  const { session } = context;
   if (context.dish) session.dish = context.dish;
   if (context.cuisine) session.cuisine = context.cuisine;
 

@@ -20,7 +20,7 @@ const subscribe = (onStoreChange: () => void) => {
 const getSnapshot = () => localStorage.getItem(STORAGE_KEY) !== "true";
 const getServerSnapshot = () => false;
 
-export default function PrivacyNotice() {
+export default function PrivacyNotice({ live }: { live: boolean }) {
   const isVisible = useSyncExternalStore(
     subscribe,
     getSnapshot,
@@ -45,9 +45,10 @@ export default function PrivacyNotice() {
       <div className="animate-rise mx-auto flex max-w-3xl flex-col gap-3 bg-ink px-4 py-3.5 text-paper shadow-[0_20px_50px_-20px_rgba(22,18,14,0.8)] sm:flex-row sm:items-center sm:gap-6 sm:px-5 sm:py-4">
         <p className="label shrink-0 text-paper/45">Note</p>
         <p className="flex-1 text-[12.5px] leading-relaxed text-paper/75 sm:text-[13px]">
-          Your photo is read and discarded, never stored. Your location is used
-          only to find nearby kitchens. Orders are handled by Swiggy under their
-          privacy policy.
+          Your photo is read and discarded, never stored.{" "}
+          {live
+            ? "Orders are handled by Swiggy under their privacy policy."
+            : "This is a demo: the restaurants are samples and no real order is placed."}
         </p>
         <div className="flex shrink-0 items-center justify-between gap-4">
           <Link

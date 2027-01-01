@@ -26,13 +26,13 @@ interface Props {
 
 const TOOL_DISPLAY_NAMES: Record<string, string> = {
   get_addresses: "Getting your location",
-  search_restaurants: "Searching Swiggy restaurants",
+  search_restaurants: "Searching restaurants",
   search_menu: "Browsing menus",
   update_food_cart: "Updating your cart",
   get_food_cart: "Checking your cart",
   fetch_food_coupons: "Finding coupons",
   apply_food_coupon: "Applying discount",
-  place_food_order: "Placing your order on Swiggy",
+  place_food_order: "Placing your order",
   open_checkout: "Opening your cart to review",
   track_food_order: "Getting order status",
 };
@@ -166,8 +166,10 @@ export default function ChatPanel({
 
       <aside
         aria-hidden={!isOpen}
-        className={`fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-card shadow-[-24px_0_60px_-30px_rgba(22,18,14,0.6)] transition-transform duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] md:w-[440px] ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+        className={`fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-card transition-transform duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] md:w-[440px] ${
+          isOpen
+            ? "translate-x-0 shadow-[-24px_0_60px_-30px_rgba(22,18,14,0.6)]"
+            : "translate-x-full"
         }`}
       >
         {/* ── Head ──────────────────────────────────────────── */}
@@ -187,7 +189,13 @@ export default function ChatPanel({
               <h3 className="serif mt-1.5 text-[24px] leading-none text-ink">
                 The agent
               </h3>
-              <SwiggyAttribution variant="powered-by" className="mt-2" />
+              {live ? (
+                <SwiggyAttribution variant="powered-by" className="mt-2" />
+              ) : (
+                <p className="mt-2 text-[12px] text-ink-2">
+                  Demo with sample restaurants. No real orders.
+                </p>
+              )}
             </div>
             <button
               onClick={onClose}

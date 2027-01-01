@@ -14,21 +14,17 @@ const SWIGGY_URL = "https://www.swiggy.com";
  * chilli that a filled badge would read as SnapOrder's own accent, so the
  * attribution stays a quiet typographic credit and keeps the brand name
  * legible: which is the point of the requirement.
+ *
+ * `inline` and `footer` appear only in the demo, where nothing comes from
+ * Swiggy, so they label the data as sample data instead.
  */
 export default function SwiggyAttribution({ variant, className = "" }: Props) {
   if (variant === "inline") {
     return (
-      <a
-        href={SWIGGY_URL}
-        target="_blank"
-        rel="noreferrer"
-        onClick={(event) => event.stopPropagation()}
-        className={`mono inline-flex items-center gap-1.5 text-[10px] font-medium text-ink-3 transition-colors hover:text-chilli ${className}`}
-        aria-label="Restaurant data powered by Swiggy"
-      >
+      <span className={`mono inline-flex items-center gap-1.5 text-[10px] font-medium text-ink-3 ${className}`}>
         <span className="h-1 w-1 rounded-full bg-chilli" aria-hidden="true" />
-        Swiggy
-      </a>
+        Sample
+      </span>
     );
   }
 
@@ -47,17 +43,8 @@ export default function SwiggyAttribution({ variant, className = "" }: Props) {
   }
 
   return (
-    <a
-      href={SWIGGY_URL}
-      target="_blank"
-      rel="noreferrer"
-      className={`flex items-center justify-center gap-2 border-t border-rule pt-3 text-center transition-colors hover:text-ink ${className}`}
-      aria-label="Restaurant data, pricing and delivery powered by Swiggy"
-    >
-      <span className="label text-[9px] leading-relaxed">
-        Restaurant data, pricing &amp; delivery powered by{" "}
-        <span className="font-semibold text-chilli">Swiggy</span>
-      </span>
-    </a>
+    <p className={`label border-t border-rule pt-3 text-center text-[9px] leading-relaxed ${className}`}>
+      Demo with sample data. No real order is placed.
+    </p>
   );
 }

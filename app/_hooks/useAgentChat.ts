@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useId, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { ChatMessage, ToolCallEvent } from "@/app/_services/types";
 import type { AnalyzeImageResult } from "@/app/_lib/types";
 import { useCartStore } from "@/app/_lib/cartStore";
@@ -21,6 +21,24 @@ interface AgentChatOptions {
   onOpenCheckout: () => void;
 }
 
+/** The cart on the page, in the shape the mock tools use. */
+function demoCart() {
+  const { items, discount, appliedCoupon } = useCartStore.getState();
+  return {
+    restaurantId: items[0]?.restaurantId,
+    restaurantName: items[0]?.restaurant,
+    items: items.map((i) => ({
+      id: i.itemId,
+      name: i.name,
+      price: i.price,
+      quantity: i.qty,
+      restaurant: i.restaurant,
+    })),
+    discount,
+    appliedCoupon,
+  };
+}
+
 export function useAgentChat({
   dishAnalysis,
   onOrderPlaced,
@@ -41,12 +59,8 @@ export function useAgentChat({
    * so without this the agent forgets restaurant and item ids after one turn.
    */
   const geminiHistoryRef = useRef<unknown[]>([]);
-  /**
-   * Keys the server-side mock cart for this browser session. `useId` is stable
-   * across renders and unique per mount, without calling impure functions
-   * during render the way a Date.now/Math.random seed would.
-   */
-  const sessionId = `snap${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  /** Demo mode only: what the mock tools need to remember between turns. */
+  const demoRef = useRef<unknown>(null);
 
   const resetChat = useCallback(() => {
     setConversationHistory([]);
@@ -54,6 +68,7 @@ export function useAgentChat({
     setIsStreaming(false);
     hasSentInitialMessage.current = false;
     geminiHistoryRef.current = [];
+    demoRef.current = null;
   }, []);
 
   const sendMessage = useCallback(
@@ -80,8 +95,7 @@ export function useAgentChat({
             dishAnalysis,
             ...(live
               ? { addressId: useLiveStore.getState().addressId }
-              : { lat, lng }),
-            sessionId,
+              : { lat, lng, demo: { ...(demoRef.current ?? {}), cart: demoCart() } }),
           }),
         });
 
@@ -147,6 +161,8 @@ export function useAgentChat({
               continue;
             }
 
+            if (data.demo) demoRef.current = data.demo;
+
             if (data.type === "text") {
               currentAgentText += data.content as string;
               patchLastMessage({ content: currentAgentText });
@@ -179,6 +195,7 @@ export function useAgentChat({
             } else if (data.type === "open_checkout") {
               onOpenCheckout();
             } else if (data.type === "order_placed") {
+              useCartStore.getState().clearCart();
               onOrderPlaced?.({
                 orderId: data.orderId as string,
                 eta: data.eta as string,
@@ -237,7 +254,7 @@ export function useAgentChat({
         setActiveTool(null);
       }
     },
-    [conversationHistory, dishAnalysis, cartSync, onOrderPlaced, lat, lng, live, onOpenCheckout, sessionId]
+    [conversationHistory, dishAnalysis, cartSync, onOrderPlaced, lat, lng, live, onOpenCheckout]
   );
 
   // Open the conversation on the user's behalf once a photo has been analysed.

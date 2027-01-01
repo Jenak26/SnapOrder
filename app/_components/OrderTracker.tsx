@@ -243,7 +243,7 @@ export default function OrderTracker({
 
           {issueReported ? (
             <p className="mt-2.5 border-l-2 border-cardamom bg-cardamom/8 px-4 py-3 text-[13px] font-medium text-cardamom">
-              Reported to Swiggy. Thank you
+              This is a demo order, so nothing was sent.
             </p>
           ) : (
             <button

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { GoogleGenAI, Type, FunctionDeclaration, Content } from "@google/genai";
-import { callMockTool } from "@/app/_lib/mockMcp";
+import { callMockTool, readDemoSession } from "@/app/_lib/mockMcp";
 import {
   openSwiggy,
   swiggyErrorResponse,
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
       dishAnalysis,
       lat,
       lng,
-      sessionId = "default",
+      demo,
       addressId,
     } = await req.json();
 
@@ -182,9 +182,11 @@ export async function POST(req: NextRequest) {
     }
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+    const demoSession = readDemoSession(demo);
     const hasCoords = typeof lat === "number" && typeof lng === "number";
 
-    const demoPrompt = `You are SnapOrder, a friendly AI food ordering agent powered by Swiggy.
+    const demoPrompt = `You are SnapOrder, a friendly AI food ordering agent. This is a demo: the
+restaurants, prices, coupons and orders are samples, and nothing is really ordered.
 
 Ordering flow:
 - Call get_addresses first, before searching restaurants.${
@@ -201,7 +203,9 @@ Ordering flow:
 Style:
 - Keep replies to 2-3 sentences of plain text, with no Markdown. Be warm and concrete.
 - Name the real dishes and prices returned by the tools.
-- Mention that results come from Swiggy when you first show them.
+- Say that these are sample restaurants when you first show them, and that the
+  order is simulated when you place one. Never claim the data is live.
+- If a cart change returns clearedCartFrom, tell the user that cart was replaced.
 ${
   dishAnalysis
     ? `\nContext: the user just photographed ${dishAnalysis.dish_name} (${dishAnalysis.cuisine} cuisine). Search for that dish first.`
@@ -277,7 +281,7 @@ ${
                 const result: AgentToolResult = swiggy
                   ? await runLiveTool(swiggy.call, fc.name, args, addressId)
                   : await callMockTool(fc.name, args, {
-                      sessionId,
+                      session: demoSession,
                       dish: dishAnalysis?.dish_name,
                       cuisine: dishAnalysis?.cuisine,
                     });
@@ -350,13 +354,17 @@ ${
           }
 
           // Hand the structured history back so the next turn keeps tool context.
-          sendEvent("done", { geminiHistory: currentHistory });
+          sendEvent("done", {
+            geminiHistory: currentHistory,
+            ...(!swiggy && { demo: demoSession }),
+          });
           closed = true;
           controller.close();
         } catch (error: unknown) {
           console.error("Agent Error:", error);
           sendEvent("error", {
             message: error instanceof Error ? error.message : "An error occurred",
+            ...(!swiggy && { demo: demoSession }),
           });
           if (!closed) {
             closed = true;

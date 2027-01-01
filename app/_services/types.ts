@@ -20,6 +20,7 @@ export interface AgentCartItem {
   name: string;
   price: number;
   quantity: number;
+  restaurant?: string;
 }
 
 export interface AgentCart {

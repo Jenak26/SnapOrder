@@ -52,7 +52,7 @@ export default function RestaurantCards({ analysis }: Props) {
           index="03"
           eyebrow="Restaurant inspiration"
           title={dishLine}
-          lede="Browse sample restaurants and dishes. Ask the ordering assistant to check current availability on Swiggy."
+          lede="Browse sample restaurants and dishes, or ask the agent to build a cart for you."
         />
 
         {currentRestaurants.length === 0 ? (

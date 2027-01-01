@@ -127,11 +127,11 @@ export const useCartStore = create<CartState>()(
       syncFromAgent: (cart) => {
         set({
           items: cart.items.map((i) => ({
-            id: makeId(i.name, cart.restaurantName),
+            id: makeId(i.name, i.restaurant ?? cart.restaurantName),
             itemId: i.id,
             restaurantId: cart.restaurantId,
             name: i.name,
-            restaurant: cart.restaurantName,
+            restaurant: i.restaurant ?? cart.restaurantName,
             price: i.price,
             qty: i.quantity,
           })),

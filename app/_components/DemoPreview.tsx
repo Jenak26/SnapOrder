@@ -81,7 +81,7 @@ export default function DemoPreview({ results, analysis }: Props) {
           }
           lede={
             isLive
-              ? "Ranked by visual match, then by how close the kitchen is to you."
+              ? "We named the dish from your photo. The restaurants and prices here are samples."
               : "Explore sample dishes to see how matching works. Upload your photo for your own results."
           }
         />
@@ -124,7 +124,7 @@ export default function DemoPreview({ results, analysis }: Props) {
               {isLive && (
                 <div className="absolute left-4 top-4 flex items-center gap-2 bg-card px-2.5 py-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-chilli animate-blink" />
-                  <span className="label label-ink text-[9px]">Live</span>
+                  <span className="label label-ink text-[9px]">Sample</span>
                 </div>
               )}
 
